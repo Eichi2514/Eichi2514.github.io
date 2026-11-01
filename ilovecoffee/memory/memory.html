@@ -437,10 +437,11 @@
             box-sizing: border-box;
         }
 
-        /* ✅ 항상 3등분 고정 (화면 크기와 무관하게) */
+        /* ✅ 항상 등분 고정 (화면 크기와 무관하게) */
         .filter-select {
-            flex: 0 0 33.3333%;
-            max-width: 33.3333%;
+            flex: 1 1 0;
+            min-width: 0;
+            max-width: none;
             background: var(--bg-sub);
             border: 1px solid var(--border-main);
             color: var(--primary);
@@ -462,8 +463,10 @@
             }
 
             .filter-select {
-                flex: 0 0 33.3333%;
-                max-width: 33.3333%;
+                flex: 1 1 0;
+                min-width: 0;
+                max-width: none;
+                font-size: 13px;
             }
         }
 
@@ -591,6 +594,11 @@
 
         /* ✅ 마지막 아이템만 아래쪽 테두리 남기기 */
         .item-table tr:last-child td {
+            border-bottom: 1px solid var(--border-sub);
+        }
+
+        /* ✅ 이름만 표시할 때 행 구분선 유지 */
+        .item-table.name-only td {
             border-bottom: 1px solid var(--border-sub);
         }
 
@@ -1133,7 +1141,8 @@
             theme: savedFilter.theme || "",
             collect: savedFilter.collect || "",
             option: savedFilter.option || "",
-            sort: savedFilter.sort || "nameAsc"
+            sort: savedFilter.sort || "nameAsc",
+            display: savedFilter.display || "detail"
         };
 
         // 2️⃣ select 옵션 HTML 자동 생성
@@ -1158,13 +1167,21 @@
                     <option value="collected">수집 완료</option>
                     <option value="uncollected">미수집</option>
                 </select>
-                <select id="optionFilter" class="filter-select">${optionOptions}</select>
 
-                <select id="sortOption" class="filter-select" style="flex:1 1 100%;">
+                <select id="optionFilter" class="filter-select">
+                    ${optionOptions}
+                </select>
+
+                <select id="sortOption" class="filter-select">
                     <option value="nameAsc">이름 ▲</option>
                     <option value="nameDesc">이름 ▼</option>
                     <option value="priceAsc">가격 ▲</option>
                     <option value="priceDesc">가격 ▼</option>
+                </select>
+
+                <select id="displayMode" class="filter-select">
+                    <option value="detail">상세</option>
+                    <option value="name">이름만</option>
                 </select>
             </div>
         `;
@@ -1174,6 +1191,7 @@
         $("#collectFilter").val(defaultFilter.collect);
         $("#optionFilter").val(defaultFilter.option);
         $("#sortOption").val(defaultFilter.sort);
+        $("#displayMode").val(defaultFilter.display);
 
         // ✅ 2️⃣ 로컬 필터값 반영해서 테이블 렌더링
         applyAndRenderFilter(allItems, defaultFilter);
@@ -1184,16 +1202,21 @@
             const collect = $("#collectFilter").val();
             const option = $("#optionFilter").val();
             const sort = $("#sortOption").val();
+            const display = $("#displayMode").val();
 
             // 변경된 값 저장
-            localStorage.setItem("coffee-advancedFilter", JSON.stringify({theme, collect, option, sort}));
+            localStorage.setItem("coffee-advancedFilter", JSON.stringify({
+                theme, collect, option, sort, display
+            }));
 
-            applyAndRenderFilter(allItems, {theme, collect, option, sort});
+            applyAndRenderFilter(allItems, {
+                theme, collect, option, sort, display
+            });
         });
     }
 
     // ✅ 필터 및 정렬 적용 후 렌더링
-    async function applyAndRenderFilter(allItems, {theme, collect, option, sort}) {
+    async function applyAndRenderFilter(allItems, {theme, collect, option, sort, display}) {
         let filtered = [...allItems];
 
         // ✅ 테마 (현재 주석용)
@@ -1220,13 +1243,13 @@
         if (sort === "nameAsc") filtered.sort((a, b) => a.item.localeCompare(b.item, "ko"));
         if (sort === "nameDesc") filtered.sort((a, b) => b.item.localeCompare(a.item, "ko"));
 
-        renderItemTable(filtered);
+        renderItemTable(filtered, display);
     }
 
     // ✅ 아이템 테이블 렌더링 (획득 여부 표시 포함)
-    async function renderItemTable(items) {
+    async function renderItemTable(items, display = "detail") {
         const tableHTML = `
-            <table class="item-table">
+            <table class="item-table ${display === "name" ? "name-only" : ""}">
                 <tbody>
                     ${items.map(i => {
             const isCollected = collected[i.id]; // ✅ 획득 여부 체크
@@ -1241,9 +1264,9 @@
 
             // ✅ 획득된 경우 이름 앞에 이미지 추가
             const nameHTML = `
-                            <span class="item-name">${i.item}</span>
-                            <span class="category-name">${i.categoryIndex}</span>
-                        `;
+                <span class="item-name">${i.item}</span>
+                ${display === "detail" ? `<span class="category-name">${i.categoryIndex}</span>` : ""}
+            `;
 
             // ✅ 획득된 아이템은 배경 강조
             const rowClass = isCollected ? "collected-item" : "";
@@ -1251,8 +1274,8 @@
             return `
                             <tr class="${rowClass}" data-id="${i.id}">
                                 <td>
-                                    ${nameHTML}<br>
-                                    ${tags.join(" ")}
+                                    ${nameHTML}
+                                    ${display === "detail" ? `<br>${tags.join(" ")}` : ""}
                                 </td>
                             </tr>
                         `;
