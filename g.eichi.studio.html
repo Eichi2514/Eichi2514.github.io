@@ -90,9 +90,10 @@
             border-color: #63383c
         }
 
-        :focus-visible {
+        :focus-visible,
+        #song-image .image-actions label:focus-within {
             outline: 2px solid #ff9f96;
-            outline-offset: 2px
+            outline-offset: 2px;
         }
 
         main.wrap {
@@ -120,10 +121,6 @@
         h2 {
             font-size: 17px;
             margin-bottom: 7px
-        }
-
-        h3 {
-            font-size: 15px
         }
 
         .muted, small {
@@ -185,10 +182,6 @@
             border-bottom: 0
         }
 
-        a {
-            color: #ffb2a9
-        }
-
         .pill {
             background: #32323b;
             border-radius: 6px;
@@ -196,14 +189,16 @@
             font-size: 12px
         }
 
-        .pill.done {
+        .pill.done,
+        .calendar-song.published {
             background: #24392d;
-            color: #b5e8c1
+            color: #b5e8c1;
         }
 
-        .pill.planned {
+        .pill.planned,
+        .calendar-song.scheduled {
             background: #3d3023;
-            color: #f5c48d
+            color: #f5c48d;
         }
 
         .empty {
@@ -275,11 +270,6 @@
             font-size: 13px
         }
 
-        ol, ul {
-            margin: 8px 0;
-            padding-left: 24px
-        }
-
         .group-picker {
             display: flex;
             flex-wrap: wrap;
@@ -301,10 +291,6 @@
         .group-detail .song-title {
             min-width: 160px;
             white-space: normal;
-        }
-
-        .group-detail .pill {
-            white-space: nowrap;
         }
 
         @media (max-width: 580px) {
@@ -388,16 +374,6 @@
             overflow-wrap: anywhere;
         }
 
-        .calendar-song.published {
-            background: #24392d;
-            color: #b5e8c1;
-        }
-
-        .calendar-song.scheduled {
-            background: #3d3023;
-            color: #f5c48d;
-        }
-
         .cast-chart {
             display: flex;
             gap: 12px;
@@ -408,15 +384,27 @@
         }
 
         .cast-chart li {
-            display: grid;
             flex: 1 0 48px;
+            min-width: 0;
+        }
+
+        .cast-chart button {
+            display: grid;
+            width: 100%;
             grid-template-rows: auto 120px auto;
             justify-items: center;
             gap: 6px;
+            padding: 4px 0;
+            border: 0;
+            background: transparent;
             text-align: center;
         }
 
-        .cast-chart li > span:first-child {
+        .cast-chart button:hover {
+            background: #282930;
+        }
+
+        .cast-chart button > span:first-child {
             white-space: nowrap;
             font-variant-numeric: tabular-nums;
         }
@@ -441,8 +429,106 @@
             background: #858694;
         }
 
-        .cast-chart .is-selected .cast-chart-track > span {
+        .cast-chart button[aria-pressed="true"] .cast-chart-track > span {
             background: var(--accent);
+        }
+
+        .image-editor {
+            margin: 12px 0;
+        }
+
+        .image-preview {
+            max-width: min(100%, 280px);
+            max-height: 200px;
+            object-fit: contain;
+            border-radius: 8px;
+        }
+
+        .image-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: end;
+            gap: 8px;
+        }
+
+        .image-actions input {
+            width: min(100%, 280px);
+        }
+
+        .song-title-fields {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            align-items: start;
+            gap: 8px;
+        }
+
+        #song-image:empty {
+            display: none;
+        }
+
+        .song-title-fields:has(#song-image:empty) {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        #song-image {
+            padding-top: calc(13px * 1.55 + 4px);
+        }
+
+        #song-image .image-editor {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            margin: 0;
+        }
+
+        #song-image .image-actions {
+            order: -1;
+            align-items: center;
+        }
+
+        #song-image .image-preview {
+            width: 120px;
+            margin: 8px 0 0;
+        }
+
+        #song-image .image-actions label {
+            position: relative;
+            display: inline-flex;
+            padding: 8px 11px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: #282930;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        #song-image .image-actions input {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            opacity: 0;
+        }
+
+        .image-editor.image-drag-over {
+            outline: 2px dashed var(--accent);
+            outline-offset: 5px;
+            border-radius: 8px;
+        }
+
+        .image-editor[data-image-key^="cast:"] {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            gap: 8px 16px;
+        }
+
+        .image-editor[data-image-key^="cast:"] [data-image-message] {
+            flex-basis: 100%;
+        }
+
+        .image-editor[data-image-key^="cast:"] [data-image-message]:empty {
+            display: none;
         }
     </style>
 </head>
@@ -476,7 +562,10 @@
     <form id="form">
         <h2 id="editor-title">곡 등록</h2>
         <div class="fields">
-            <label class="wide">곡 제목<input name="title" required maxlength="160"></label>
+            <div class="wide song-title-fields">
+                <label>곡 제목<input name="title" required maxlength="160"></label>
+                <div id="song-image"></div>
+            </div>
             <label>공개일 또는 예정일<input name="release" type="date"></label>
             <label>제작 단계
                 <select name="production">
@@ -688,6 +777,11 @@
 
     const selectedGroup = {cast: null, singers: null};
 
+    const singerCastCodes = new Map(Object.entries({
+        '에이': 'A', '비': 'B', '이치': 'H', '아이': 'I', '제이': 'J',
+        '케이': 'K', '엠': 'M', '에스': 'S', '블유': 'W', '와이': 'Y'
+    }));
+
     function grouped(key) {
         const isCast = key === 'cast';
         const unit = isCast ? '회' : '곡';
@@ -711,18 +805,23 @@
         );
         const selected = groups.has(selectedGroup[key]) ? selectedGroup[key] : entries[0][0];
         const list = groups.get(selected);
+        const singerName = selected.trim().normalize('NFC');
+        const singerCode = singerCastCodes.get(singerName)
+            || [...singerCastCodes.values()].find(code => code === singerName.toUpperCase());
         const maxAppearances = entries[0][1].length;
         const chart = isCast ? `
             <section class="panel">
                 <h2>인물별 출연 횟수</h2>
                 <ul class="cast-chart">
                     ${entries.map(([name, songs]) => `
-                        <li class="${name === selected ? 'is-selected' : ''}">
-                            <span>${songs.length}회</span>
-                            <span class="cast-chart-track" aria-hidden="true">
-                                <span style="height: ${songs.length / maxAppearances * 100}%"></span>
-                            </span>
-                            <strong>${h(name)}</strong>
+                        <li>
+                            <button type="button" data-group="${h(name)}" aria-pressed="${name === selected}">
+                                <span>${songs.length}회</span>
+                                <span class="cast-chart-track" aria-hidden="true">
+                                    <span style="height: ${songs.length / maxAppearances * 100}%"></span>
+                                </span>
+                                <strong>${h(name)}</strong>
+                            </button>
                         </li>
                 `).join('')}
                 </ul>
@@ -745,12 +844,21 @@
         ).join('');
 
         return `
-            <section class="panel group-picker" aria-label="${isCast ? '등장인물' : '가수'} 선택">
-                ${buttons}
-            </section>
-            ${chart}
+            ${isCast ? chart : `
+                <section class="panel group-picker" aria-label="가수 선택">
+                    ${buttons}
+                </section>
+            `}
             <section class="panel group-detail">
                 <h2>${h(selected)} · ${list.length}${unit}</h2>
+                    ${isCast
+                        ? imageEditor(`cast:${selected}`, '일러스트')
+                        : singerCode
+                        ? `<div class="image-editor" data-image-key="cast:${singerCode}">
+                               <img class="image-preview" alt="${h(selected)} 일러스트" hidden>
+                               <small data-image-message role="status"></small>
+                            </div>`
+                        : ''}
                 <div class="scroll">
                     <table>
                         <thead><tr>
@@ -827,6 +935,174 @@
         render();
     });
 
+    let imageDb;
+    const imageReads = new WeakMap();
+
+    function openImageDb() {
+        if (!imageDb) {
+            imageDb = new Promise((resolve, reject) => {
+                const request = indexedDB.open('geichi-images', 1);
+                request.onupgradeneeded = () => request.result.createObjectStore('images');
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+            }).catch(error => {
+                imageDb = null;
+                throw error;
+            });
+        }
+        return imageDb;
+    }
+
+    async function imageTransaction(mode, action) {
+        const db = await openImageDb();
+        return new Promise((resolve, reject) => {
+            const transaction = db.transaction('images', mode);
+            const request = action(transaction.objectStore('images'));
+            transaction.oncomplete = () => resolve(request.result);
+            transaction.onabort = () => reject(transaction.error || new Error('이미지 저장소 작업이 중단됐습니다.'));
+        });
+    }
+
+    function imageEditor(key, label) {
+        return `<div class="image-editor" data-image-key="${h(key)}">
+        <img class="image-preview" alt="${h(label)} 미리보기" hidden>
+        <div class="image-actions">
+            <label>${label === '썸네일' ? '썸네일 등록' : `${h(label)} 등록·교체`}
+                <input type="file" data-image-file accept="image/jpeg,image/png,image/webp">
+            </label>
+            <button type="button" data-image-remove hidden>이미지 삭제</button>
+        </div>
+        <small data-image-message role="status"></small>
+    </div>`;
+    }
+
+    async function refreshImage(editor) {
+        const read = Symbol();
+        imageReads.set(editor, read);
+
+        const blob = await imageTransaction('readonly', store => store.get(editor.dataset.imageKey));
+        if (!editor.isConnected || imageReads.get(editor) !== read) return;
+
+        const image = editor.querySelector('.image-preview');
+        const remove = editor.querySelector('[data-image-remove]');
+        image.hidden = !blob;
+        if (remove) remove.hidden = !blob;
+
+        if (!blob) {
+            image.removeAttribute('src');
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = () => {
+            if (editor.isConnected && imageReads.get(editor) === read) image.src = reader.result;
+        };
+        reader.onerror = () => {
+            if (editor.isConnected && imageReads.get(editor) === read) {
+                image.hidden = true;
+                editor.querySelector('[data-image-message]').textContent = '미리보기를 표시할 수 없습니다.';
+            }
+        };
+        reader.readAsDataURL(blob);
+    }
+
+    function refreshImages(root) {
+        for (const editor of root.querySelectorAll('[data-image-key]')) {
+            refreshImage(editor).catch(() => {
+                editor.querySelector('[data-image-message]').textContent = '이미지를 불러올 수 없습니다.';
+            });
+        }
+    }
+
+    async function updateImage(editor, file) {
+        const input = editor.querySelector('[data-image-file]');
+        const remove = editor.querySelector('[data-image-remove]');
+        const message = editor.querySelector('[data-image-message]');
+        const key = editor.dataset.imageKey;
+
+        input.disabled = remove.disabled = true;
+        message.textContent = '';
+
+        try {
+            if (file) {
+                if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+                    throw new Error('JPG, PNG, WebP 파일을 선택해 주세요.');
+                }
+                await imageTransaction('readwrite', store => store.put(file, key));
+            } else {
+                await imageTransaction('readwrite', store => store.delete(key));
+            }
+
+            await refreshImage(editor);
+            message.textContent = file ? '이미지를 저장했습니다.' : '이미지를 삭제했습니다.';
+        } catch (error) {
+            message.textContent = error.message || '이미지를 변경할 수 없습니다.';
+        } finally {
+            input.disabled = remove.disabled = false;
+        }
+    }
+
+    function isFileDrag(event) {
+        return Array.from(event.dataTransfer?.types || []).includes('Files');
+    }
+
+    document.addEventListener('dragover', event => {
+        if (!isFileDrag(event)) return;
+
+        event.preventDefault();
+        const area = event.target.closest('[data-image-key]');
+        const input = area?.querySelector('[data-image-file]');
+
+        event.dataTransfer.dropEffect = input && !input.disabled ? 'copy' : 'none';
+        if (input && !input.disabled) area.classList.add('image-drag-over');
+    });
+
+    document.addEventListener('dragleave', event => {
+        const area = event.target.closest('[data-image-key]');
+        if (!area) return;
+
+        if (!(event.relatedTarget instanceof Node) || !area.contains(event.relatedTarget)) {
+            area.classList.remove('image-drag-over');
+        }
+    });
+
+    document.addEventListener('drop', event => {
+        if (!isFileDrag(event)) return;
+
+        event.preventDefault();
+        document.querySelectorAll('.image-drag-over').forEach(area => {
+            area.classList.remove('image-drag-over');
+        });
+
+        const area = event.target.closest('[data-image-key]');
+        const input = area?.querySelector('[data-image-file]');
+        if (!input || input.disabled) return;
+
+        const files = event.dataTransfer.files;
+        if (files.length !== 1) {
+            area.querySelector('[data-image-message]').textContent = '이미지를 한 장씩 놓아 주세요.';
+            return;
+        }
+
+        updateImage(area, files[0]);
+    });
+
+    document.addEventListener('change', event => {
+        const input = event.target.closest('[data-image-file]');
+        if (!input) return;
+
+        const file = input.files[0];
+        input.value = '';
+        if (file) updateImage(input.closest('[data-image-key]'), file);
+    });
+
+    document.addEventListener('click', event => {
+        const button = event.target.closest('[data-image-remove]');
+        if (!button || !confirm('등록된 이미지를 삭제할까요?')) return;
+
+        updateImage(button.closest('[data-image-key]'), null);
+    });
+
     function render() {
         $('heading').textContent = pages[page][0];
         $('description').textContent = pages[page][1];
@@ -836,6 +1112,7 @@
         }
         const views = {songs: songPage, calendar: calendarPage};
         $('view').innerHTML = views[page] ? views[page]() : grouped(page);
+        refreshImages($('view'));
     }
 
     function edit(song) {
@@ -847,7 +1124,11 @@
         for (const k of ['title', 'release', 'special', 'production']) field(k).value = song?.[k] || '';
         for (const k of ['singers', 'names', 'cast']) field(k).value = song?.[k]?.join(', ') || '';
         countNames();
+        $('song-image').innerHTML = song
+            ? imageEditor(`song:${song.id}`, '썸네일')
+            : '';
         editor.showModal();
+        refreshImages($('song-image'));
         field('title').focus();
     }
 
@@ -857,24 +1138,56 @@
 
     $('add').addEventListener('click', () => edit());
 
-    $('export-songs').addEventListener('click', () => {
-        if (storageError) {
-            $('notice').textContent = storageError;
-            return;
-        }
-
-        const blob = new Blob([JSON.stringify(songs, null, 2)], {
-            type: 'application/json'
+    function imageToDataUrl(blob) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(blob);
         });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
+    }
 
-        link.href = url;
-        link.download = `geichi-songs-${koreaDate.format(new Date())}.json`;
-        document.body.append(link);
-        link.click();
-        link.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    async function exportBackupImages() {
+        const records = await imageTransaction('readonly', store => {
+            const records = [];
+            const request = store.openCursor();
+
+            request.onsuccess = () => {
+                const cursor = request.result;
+                if (!cursor) return;
+                records.push({key: cursor.key, blob: cursor.value});
+                cursor.continue();
+            };
+
+            return {result: records};
+        });
+
+        return Promise.all(records.map(async ({key, blob}) => ({
+            key,
+            dataUrl: await imageToDataUrl(blob)
+        })));
+    }
+
+    $('export-songs').addEventListener('click', async () => {
+        try {
+            if (storageError) throw new Error(storageError);
+
+            const backup = {version: 1, songs, images: await exportBackupImages()};
+            const blob = new Blob([JSON.stringify(backup)], {type: 'application/json'});
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+
+            link.href = url;
+            link.download = `geichi-backup-${koreaDate.format(new Date())}.json`;
+            document.body.append(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+            $('notice').textContent = `곡 ${backup.songs.length}개와 이미지 ${backup.images.length}개를 내보냈습니다.`;
+        } catch (error) {
+            $('notice').textContent = error.message || '백업을 내보내지 못했습니다.';
+        }
     });
 
     const importFile = $('import-file');
@@ -902,7 +1215,30 @@
         if (!file) return;
 
         try {
-            const imported = JSON.parse(await file.text());
+            const backup = JSON.parse(await file.text());
+            const songsOnly = Array.isArray(backup);
+
+            if (!songsOnly && (backup?.version !== 1 || !Array.isArray(backup.images))) {
+                throw new Error('지원하는 백업 파일 형식이 아닙니다.');
+            }
+
+            const imported = songsOnly ? backup : backup.songs;
+            const images = songsOnly ? [] : backup.images.map(({key, dataUrl}) => {
+                const match = typeof dataUrl === 'string'
+                    ? /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+=*)$/.exec(dataUrl)
+                    : null;
+
+                if (typeof key !== 'string' || !/^(song|cast):.+/.test(key) || !match) {
+                    throw new Error('백업에 올바르지 않은 이미지가 있습니다.');
+                }
+
+                const bytes = Uint8Array.from(atob(match[2]), char => char.charCodeAt(0));
+                return {key, blob: new Blob([bytes], {type: match[1]})};
+            });
+
+            if (new Set(images.map(image => image.key)).size !== images.length) {
+                throw new Error('백업에 중복된 이미지 키가 있습니다.');
+            }
 
             if (!Array.isArray(imported) || !imported.every(isValidBackupSong)) {
                 throw new Error('곡 백업 파일 형식이 올바르지 않습니다.');
@@ -912,13 +1248,29 @@
                 throw new Error('백업 파일에 중복된 곡 ID가 있습니다.');
             }
 
-            if (!confirm(`현재 ${songs.length}곡을 백업의 ${imported.length}곡으로 교체할까요?`)) return;
+            const imageNote = images.length ? ` 이미지 ${images.length}개도 등록·교체합니다.` : '';
+            if (!confirm(`현재 ${songs.length}곡을 백업의 ${imported.length}곡으로 교체할까요?${imageNote}`)) return;
+
+            const previousSongs = songs;
+            commit(imported);
+
+            try {
+                if (images.length) {
+                    await imageTransaction('readwrite', store => {
+                        for (const {key, blob} of images) store.put(blob, key);
+                        return {result: undefined};
+                    });
+                }
+            } catch (error) {
+                commit(previousSongs);
+                throw error;
+            }
 
             commit(imported);
             query = '';
             filter = '';
             render();
-            $('notice').textContent = `${imported.length}곡을 불러왔습니다.`;
+            $('notice').textContent = `곡 ${imported.length}개와 이미지 ${images.length}개를 불러왔습니다.`;
         } catch (error) {
             $('notice').textContent = error instanceof SyntaxError
                 ? 'JSON 파일을 읽을 수 없습니다.'
