@@ -37,12 +37,17 @@
             padding: 16px 22px
         }
 
-        header .wrap, .bar, .actions {
+        .bar, .actions {
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 10px;
-            flex-wrap: wrap
+            flex-wrap: wrap;
+        }
+
+        header .wrap {
+            display: grid;
+            gap: 12px;
         }
 
         .brand {
@@ -106,7 +111,13 @@
             background: linear-gradient(100deg, #312025, #231d23);
             border-radius: 16px;
             padding: 22px;
-            margin-bottom: 17px
+            margin-bottom: 0;
+        }
+
+        header nav {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
         }
 
         h1, h2, h3, p {
@@ -270,24 +281,6 @@
             font-size: 13px
         }
 
-        .group-picker {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-        }
-
-        .group-picker button {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .group-picker button[aria-pressed="true"] {
-            background: #3b272b;
-            border-color: #8a484b;
-            color: #ffb2a9;
-        }
-
         .group-detail .song-title {
             min-width: 160px;
             white-space: normal;
@@ -446,7 +439,6 @@
 
         .image-actions {
             display: flex;
-            flex-wrap: wrap;
             align-items: end;
             gap: 8px;
         }
@@ -514,21 +506,6 @@
             outline: 2px dashed var(--accent);
             outline-offset: 5px;
             border-radius: 8px;
-        }
-
-        .image-editor[data-image-key^="cast:"] {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: flex-start;
-            gap: 8px 16px;
-        }
-
-        .image-editor[data-image-key^="cast:"] [data-image-message] {
-            flex-basis: 100%;
-        }
-
-        .image-editor[data-image-key^="cast:"] [data-image-message]:empty {
-            display: none;
         }
 
         .song-view-switch {
@@ -660,12 +637,124 @@
         .calendar-day > .calendar-song:nth-child(2):has(.calendar-thumbnail[src]:not([hidden])) {
             margin-top: 0;
         }
+        .group-content {
+            display: grid;
+            grid-template-columns: minmax(0, min(42%, 460px)) minmax(0, 1fr);
+            gap: 16px;
+            align-items: start;
+        }
+
+        .group-media .image-editor {
+            display: grid;
+            gap: 8px;
+            margin: 0;
+        }
+
+        .group-media .image-preview {
+            width: 100%;
+            max-width: none;
+            max-height: none;
+            height: auto;
+        }
+
+        .group-detail th,
+        .group-detail td {
+            padding: 6px 8px;
+        }
+
+        .group-detail .song-title {
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+
+        .group-detail th:nth-child(n+2),
+        .group-detail td:nth-child(n+2) {
+            width: 1%;
+            white-space: nowrap;
+        }
+
+        .group-media .image-actions {
+            align-items: flex-end;
+        }
+
+        .group-media .image-actions label {
+            min-width: 0;
+        }
+
+        .group-media [data-image-message]:empty {
+            display: none;
+        }
+
+        @media (max-width: 700px) {
+            .group-content {
+                grid-template-columns: minmax(0, 1fr);
+                gap: 12px;
+            }
+        }
+
+        header .wrap {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px 12px;
+            padding-block: 10px;
+        }
+
+        header .brand {
+            white-space: nowrap;
+        }
+
+        header .hero {
+            display: contents;
+        }
+
+        header .hero > div:first-child {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
+        }
+
+        header nav {
+            order: 1;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        header .hero .actions {
+            order: 2;
+            margin-left: auto;
+            gap: 6px;
+        }
+
+        header nav button,
+        header .hero .actions button {
+            padding: 6px 9px;
+            white-space: nowrap;
+        }
     </style>
 </head>
 <body>
 <header>
     <div class="wrap">
         <div class="brand"><span>♪</span>그럴수이치</div>
+
+        <section class="hero bar">
+            <div>
+                <h1 id="heading">곡 관리</h1>
+                <p class="muted" id="description"></p>
+            </div>
+            <div class="actions">
+                <button type="button" id="export-songs">내보내기</button>
+                <button type="button" id="import-songs">불러오기</button>
+                <input type="file" id="import-file" accept=".json,application/json" hidden>
+                <button type="button" class="primary" id="add">＋ 곡 등록</button>
+            </div>
+        </section>
+
         <nav aria-label="관리 화면">
             <button type="button" data-page="songs">곡 목록</button>
             <button type="button" data-page="cast">등장인물</button>
@@ -675,16 +764,6 @@
     </div>
 </header>
 <main class="wrap">
-    <section class="hero bar">
-        <div><h1 id="heading">곡 관리</h1>
-            <p class="muted" id="description"></p></div>
-        <div class="actions">
-            <button type="button" id="export-songs">내보내기</button>
-            <button type="button" id="import-songs">불러오기</button>
-            <input type="file" id="import-file" accept=".json,application/json" hidden>
-            <button type="button" class="primary" id="add">＋ 곡 등록</button>
-        </div>
-    </section>
     <div id="view"></div>
     <p id="notice" class="muted" role="status"></p>
 </main>
@@ -735,7 +814,11 @@
         singers: ['가수별 곡', '가수별 곡 목록과 공개 상태를 확인합니다.'],
         calendar: ['공개일 달력', '공개일이 입력된 곡을 월별로 확인합니다.']
     };
-    let songs = [], page = 'songs', editing = null, query = '', filter = '', productionFilter = '음악',
+    function pageFromHash() {
+        const tab = location.hash.slice(1);
+        return Object.hasOwn(pages, tab) ? tab : 'songs';
+    }
+    let songs = [], page = pageFromHash(), editing = null, query = '', filter = '', productionFilter = '음악',
         storageError = '';
     const h = value => String(value ?? '').replace(/[&<>"']/g, c => ({
         '&': '&amp;',
@@ -775,7 +858,7 @@
         return `<section class="panel">
         <div class="bar">
             <div>
-                <h2>다음 작업</h2>
+                <h2>다음 작업 <small class="muted">(${h(song.release || '미정')})</small></h2>
                 <p><strong>${index + 1}번 ${h(song.title)}</strong> · 뮤비 제작</p>
             </div>
             ${editButton(song)}
@@ -978,24 +1061,31 @@
         }
 
         const entries = [...groups].sort(([a, aSongs], [b, bSongs]) =>
-            (isCast ? bSongs.length - aSongs.length : 0) || a.localeCompare(b, 'ko')
+            (bSongs.length - aSongs.length) || a.localeCompare(b, 'ko')
         );
         const selected = groups.has(selectedGroup[key]) ? selectedGroup[key] : entries[0][0];
-        const list = groups.get(selected);
+        const statusOrder = {scheduled: 0, published: 1, unpublished: 2};
+        const today = koreaDate.format(new Date());
+
+        const list = [...groups.get(selected)].sort((a, b) =>
+            statusOrder[releaseStatus(a, today)] - statusOrder[releaseStatus(b, today)] ||
+            (a.release || '').localeCompare(b.release || '') ||
+            a.title.localeCompare(b.title, 'ko')
+        );
         const singerName = selected.trim().normalize('NFC');
         const singerCode = singerCastCodes.get(singerName)
             || [...singerCastCodes.values()].find(code => code === singerName.toUpperCase());
-        const maxAppearances = entries[0][1].length;
-        const chart = isCast ? `
+        const imageKey = `cast:${isCast ? selected : (singerCode || selected)}`;
+        const maxCount = entries[0][1].length;
+        const chart = `
             <section class="panel">
-                <h2>인물별 출연 횟수</h2>
                 <ul class="cast-chart">
                     ${entries.map(([name, songs]) => `
                         <li>
                             <button type="button" data-group="${h(name)}" aria-pressed="${name === selected}">
-                                <span>${songs.length}회</span>
+                                <span>${songs.length}${unit}</span>
                                 <span class="cast-chart-track" aria-hidden="true">
-                                    <span style="height: ${songs.length / maxAppearances * 100}%"></span>
+                                    <span style="height: ${songs.length / maxCount * 100}%"></span>
                                 </span>
                                 <strong>${h(name)}</strong>
                             </button>
@@ -1003,13 +1093,7 @@
                 `).join('')}
                 </ul>
             </section>
-        ` : '';
-
-        const buttons = entries.map(([name, songs]) =>
-            `<button type="button" data-group="${h(name)}" aria-pressed="${name === selected}">
-                <strong>${h(name)}</strong><span class="pill">${songs.length}${unit}</span>
-            </button>`
-        ).join('');
+        `;
 
         const rows = list.map(song =>
             `<tr>
@@ -1021,31 +1105,24 @@
         ).join('');
 
         return `
-            ${isCast ? chart : `
-                <section class="panel group-picker" aria-label="가수 선택">
-                    ${buttons}
-                </section>
-            `}
+            ${chart}
             <section class="panel group-detail">
                 <h2>${h(selected)} · ${list.length}${unit}</h2>
-                    ${isCast
-            ? imageEditor(`cast:${selected}`, '일러스트')
-            : singerCode
-                ? `<div class="image-editor" data-image-key="cast:${singerCode}">
-                               <img class="image-preview" alt="${h(selected)} 일러스트" hidden>
-                               <small data-image-message role="status"></small>
-                            </div>`
-                : ''}
-                <div class="scroll">
-                    <table>
-                        <thead><tr>
-                            <th scope="col">곡 제목</th>
-                            <th scope="col">공개일</th>
-                            <th scope="col">공개 상태</th>
-                            <th scope="col">관리</th>
-                        </tr></thead>
-                        <tbody>${rows}</tbody>
-                    </table>
+                <div class="group-content">
+                    <div class="group-media">
+                        ${imageEditor(imageKey, '일러스트')}
+                    </div>
+                    <div class="scroll">
+                        <table>
+                            <thead><tr>
+                                <th scope="col">곡 제목</th>
+                                <th scope="col">공개일</th>
+                                <th scope="col">공개 상태</th>
+                                <th scope="col">관리</th>
+                            </tr></thead>
+                            <tbody>${rows}</tbody>
+                        </table>
+                    </div>
                 </div>
             </section>`;
     }
@@ -1150,7 +1227,7 @@
         return `<div class="image-editor" data-image-key="${h(key)}">
         <img class="image-preview" alt="${h(label)} 미리보기" hidden>
         <div class="image-actions">
-            <label>${label === '썸네일' ? '썸네일 등록' : `${h(label)} 등록·교체`}
+            <label>
                 <input type="file" data-image-file accept="image/jpeg,image/png,image/webp">
             </label>
             <button type="button" data-image-remove hidden>이미지 삭제</button>
@@ -1467,8 +1544,8 @@
     document.addEventListener('click', event => {
         const tab = event.target.closest('[data-page]');
         if (tab) {
-            page = tab.dataset.page;
-            render();
+            location.hash = tab.dataset.page;
+            return;
         }
         const button = event.target.closest('[data-edit]');
         if (button) {
@@ -1555,6 +1632,13 @@
         } catch (error) {
             $('error').textContent = error.message || '삭제에 실패했습니다.';
         }
+    });
+    window.addEventListener('hashchange', () => {
+        const nextPage = pageFromHash();
+        if (page === nextPage) return;
+
+        page = nextPage;
+        render();
     });
     $('notice').textContent = storageError || '';
     render();
