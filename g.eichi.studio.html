@@ -530,6 +530,136 @@
         .image-editor[data-image-key^="cast:"] [data-image-message]:empty {
             display: none;
         }
+
+        .song-view-switch {
+            display: flex;
+            gap: 6px;
+            margin-left: auto;
+        }
+
+        .song-view-switch button {
+            min-width: 40px;
+        }
+
+        .song-view-switch button[aria-pressed="true"] {
+            background: #3b272b;
+            border-color: #8a484b;
+            color: #ffb2a9;
+        }
+
+        .song-albums {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+            gap: 12px;
+        }
+
+        .song-album {
+            min-width: 0;
+            overflow: hidden;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+        }
+
+        .album-cover {
+            display: grid;
+            place-items: center;
+            aspect-ratio: 16 / 9;
+            background: #141518;
+        }
+
+        .album-cover .image-preview {
+            grid-area: 1 / 1;
+            width: 100%;
+            height: 100%;
+            max-width: none;
+            max-height: none;
+            border-radius: 0;
+        }
+
+        .album-placeholder {
+            grid-area: 1 / 1;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .album-cover .image-preview:not([hidden]) + .album-placeholder {
+            display: none;
+        }
+
+        .album-info {
+            display: grid;
+            gap: 8px;
+            padding: 11px;
+        }
+
+        .album-info > strong {
+            overflow-wrap: anywhere;
+        }
+
+        .calendar-song:has(.calendar-thumbnail[src]:not([hidden])) {
+            padding: 0;
+            border: 0;
+            background: transparent;
+        }
+
+        .calendar-thumbnail:not([hidden]) {
+            display: block;
+            width: 100%;
+            max-width: none;
+            max-height: none;
+            aspect-ratio: 16 / 9;
+            object-fit: contain;
+            border-radius: 6px;
+        }
+
+        .calendar-thumbnail[src]:not([hidden]) + .calendar-song-title {
+            display: none;
+        }
+
+        .song-album {
+            position: relative;
+        }
+
+        .album-open,
+        .album-open:hover {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            width: 100%;
+            padding: 0;
+            border: 0;
+            border-radius: inherit;
+            background: transparent;
+        }
+
+        .album-open:focus-visible {
+            outline-offset: -3px;
+        }
+
+        .album-info [data-image-message]:empty {
+            display: none;
+        }
+
+        .calendar-day:has(> .calendar-song:nth-child(2) .calendar-thumbnail[src]:not([hidden])) {
+            position: relative;
+        }
+
+        .calendar-day:has(> .calendar-song:nth-child(2) .calendar-thumbnail[src]:not([hidden])) > strong {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            z-index: 1;
+            padding: 2px 6px;
+            border-radius: 4px;
+            color: #fff;
+            font-size: 12px;
+            line-height: 1.3;
+            pointer-events: none;
+        }
+
+        .calendar-day > .calendar-song:nth-child(2):has(.calendar-thumbnail[src]:not([hidden])) {
+            margin-top: 0;
+        }
     </style>
 </head>
 <body>
@@ -654,6 +784,24 @@
     }
 
     let orderDirection = 'asc';
+    let songViewMode = 'list';
+
+    const SONG_VIEW_KEY = 'geichi-song-view-v1';
+
+    try {
+        const saved = JSON.parse(localStorage.getItem(SONG_VIEW_KEY) || '{}') || {};
+        const stages = Array.from(field('production').options, option => option.value);
+
+        if (typeof saved.query === 'string') query = saved.query;
+        if (saved.filter === '' || Object.hasOwn(status, saved.filter)) filter = saved.filter;
+        if (saved.productionFilter === 'all' || stages.includes(saved.productionFilter)) {
+            productionFilter = saved.productionFilter;
+        }
+        if (['asc', 'desc'].includes(saved.orderDirection)) orderDirection = saved.orderDirection;
+        if (['list', 'album'].includes(saved.songViewMode)) songViewMode = saved.songViewMode;
+    } catch {
+        // 저장된 설정을 읽을 수 없으면 기존 기본값을 사용합니다.
+    }
 
     function canReorder() {
         return page === 'songs' && !query.trim() && !filter &&
@@ -672,6 +820,30 @@
 
         if (!rows.length) {
             return empty(songs.length ? '조건에 맞는 곡이 없습니다.' : '곡 등록을 눌러 첫 곡을 추가하세요.');
+        }
+
+        if (songViewMode === 'album') {
+            return `<div class="song-albums">
+                        ${rows.map(({song, number}) => `
+                            <article class="song-album" data-image-key="${h(`song:${song.id}`)}">
+                                <button type="button" class="album-open" data-edit="${h(song.id)}"
+                                        aria-label="${h(song.title)} 수정"></button>
+                                <div class="album-cover">
+                                    <img class="image-preview" alt="${h(song.title)} 썸네일" hidden>
+                                    <span class="album-placeholder">썸네일 미등록</span>
+                                </div>
+                                <div class="album-info">
+                                    <strong>${number}. ${h(song.title)}</strong>
+                                    <div class="bar">
+                                        <small>${h(song.release || '미정')} · ${h(song.production || '미입력')}</small>
+                                        ${badge(releaseStatus(song))}
+                                    </div>
+                                    <input type="file" data-image-file accept="image/jpeg,image/png,image/webp" hidden>
+                                    <small data-image-message role="status"></small>
+                                </div>
+                            </article>
+                        `).join('')}
+                    </div>`;
         }
 
         const reorder = canReorder();
@@ -772,11 +944,16 @@
                 <option value="asc"${orderDirection === 'asc' ? ' selected' : ''}>오름차순</option>
                 <option value="desc"${orderDirection === 'desc' ? ' selected' : ''}>내림차순</option>
             </select>` +
+            `<div class="song-view-switch" role="group" aria-label="곡 목록 보기 방식">
+                <button type="button" data-song-view="list" aria-label="목록형" title="목록형"
+                        aria-pressed="${songViewMode === 'list'}">☰</button>
+                <button type="button" data-song-view="album" aria-label="앨범형" title="앨범형"
+                        aria-pressed="${songViewMode === 'album'}">▦</button>
+            </div>` +
             '</div><div id="results">' + resultRows() + '</div></section>';
     }
 
     const selectedGroup = {cast: null, singers: null};
-
     const singerCastCodes = new Map(Object.entries({
         '에이': 'A', '비': 'B', '이치': 'H', '아이': 'I', '제이': 'J',
         '케이': 'K', '엠': 'M', '에스': 'S', '블유': 'W', '와이': 'Y'
@@ -852,13 +1029,13 @@
             <section class="panel group-detail">
                 <h2>${h(selected)} · ${list.length}${unit}</h2>
                     ${isCast
-                        ? imageEditor(`cast:${selected}`, '일러스트')
-                        : singerCode
-                        ? `<div class="image-editor" data-image-key="cast:${singerCode}">
+            ? imageEditor(`cast:${selected}`, '일러스트')
+            : singerCode
+                ? `<div class="image-editor" data-image-key="cast:${singerCode}">
                                <img class="image-preview" alt="${h(selected)} 일러스트" hidden>
                                <small data-image-message role="status"></small>
                             </div>`
-                        : ''}
+                : ''}
                 <div class="scroll">
                     <table>
                         <thead><tr>
@@ -905,9 +1082,15 @@
         const dates = Array.from({length: days}, (_, index) => {
             const day = index + 1;
             const date = `${calendarMonth}-${String(day).padStart(2, '0')}`;
-            const events = (byDate.get(date) || []).map(song =>
-                `<button type="button" class="calendar-song ${releaseStatus(song, today)}" data-edit="${h(song.id)}" title="${h(song.title)}">${h(song.title)}</button>`
-            ).join('');
+            const events = (byDate.get(date) || []).map(song => `
+                <button type="button" class="calendar-song ${releaseStatus(song, today)}"
+                        data-edit="${h(song.id)}" data-image-key="${h(`song:${song.id}`)}"
+                        title="${h(song.title)}" aria-label="${h(song.title)}">
+                    <img class="image-preview calendar-thumbnail" alt="" hidden>
+                    <span class="calendar-song-title">${h(song.title)}</span>
+                    <small data-image-message hidden></small>
+                </button>
+            `).join('');
             return `<div class="calendar-day${date === today ? ' calendar-today' : ''}"><strong>${day}</strong>${events}</div>`;
         }).join('');
 
@@ -1020,7 +1203,8 @@
         const message = editor.querySelector('[data-image-message]');
         const key = editor.dataset.imageKey;
 
-        input.disabled = remove.disabled = true;
+        input.disabled = true;
+        if (remove) remove.disabled = true;
         message.textContent = '';
 
         try {
@@ -1038,7 +1222,8 @@
         } catch (error) {
             message.textContent = error.message || '이미지를 변경할 수 없습니다.';
         } finally {
-            input.disabled = remove.disabled = false;
+            input.disabled = false;
+            if (remove) remove.disabled = false;
         }
     }
 
@@ -1291,10 +1476,37 @@
             if (song) edit(song);
         }
     });
+
+    function updateSongResults() {
+        try {
+            localStorage.setItem(SONG_VIEW_KEY, JSON.stringify({
+                query, filter, productionFilter, orderDirection, songViewMode
+            }));
+        } catch {
+            $('notice').textContent = '보기 설정을 저장하지 못했습니다.';
+        }
+
+        const results = $('results');
+        results.innerHTML = resultRows();
+        refreshImages(results);
+    }
+
+    $('view').addEventListener('click', event => {
+        const button = event.target.closest('[data-song-view]');
+        if (!button) return;
+
+        songViewMode = button.dataset.songView;
+
+        for (const control of $('view').querySelectorAll('[data-song-view]')) {
+            control.setAttribute('aria-pressed', control.dataset.songView === songViewMode);
+        }
+
+        updateSongResults();
+    });
     $('view').addEventListener('input', event => {
         if (event.target.id === 'query') {
             query = event.target.value;
-            $('results').innerHTML = resultRows();
+            updateSongResults();
         }
     });
     $('view').addEventListener('change', event => {
@@ -1304,8 +1516,7 @@
         else if (id === 'production-filter') productionFilter = value;
         else if (id === 'order-direction') orderDirection = value;
         else return;
-
-        $('results').innerHTML = resultRows();
+        updateSongResults();
     });
     form.addEventListener('submit', event => {
         event.preventDefault();
@@ -1345,7 +1556,7 @@
             $('error').textContent = error.message || '삭제에 실패했습니다.';
         }
     });
-    $('notice').textContent = storageError || '기록은 이 브라우저에 저장됩니다.';
+    $('notice').textContent = storageError || '';
     render();
     let displayedDate = koreaDate.format(new Date());
 
