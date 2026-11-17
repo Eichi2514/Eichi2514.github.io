@@ -637,6 +637,7 @@
         .calendar-day > .calendar-song:nth-child(2):has(.calendar-thumbnail[src]:not([hidden])) {
             margin-top: 0;
         }
+
         .group-content {
             display: grid;
             grid-template-columns: minmax(0, min(42%, 460px)) minmax(0, 1fr);
@@ -735,6 +736,18 @@
             padding: 6px 9px;
             white-space: nowrap;
         }
+
+        body:not(.is-admin) :is(#add, .row-btn[data-edit], .album-open, .image-actions, .order-hint, [data-image-remove]) {
+            display: none;
+        }
+
+        #login-form label {
+            margin-block: 10px;
+        }
+
+        #login-error {
+            margin-block: 8px;
+        }
     </style>
 </head>
 <body>
@@ -748,9 +761,7 @@
                 <p class="muted" id="description"></p>
             </div>
             <div class="actions">
-                <button type="button" id="export-songs">내보내기</button>
-                <button type="button" id="import-songs">불러오기</button>
-                <input type="file" id="import-file" accept=".json,application/json" hidden>
+                <button type="button" id="admin-login" disabled>로그인</button>
                 <button type="button" class="primary" id="add">＋ 곡 등록</button>
             </div>
         </section>
@@ -797,9 +808,46 @@
         </div>
     </form>
 </dialog>
+<dialog id="login-dialog" aria-labelledby="login-title">
+    <form id="login-form">
+        <h2 id="login-title">관리자 로그인</h2>
+        <label>이메일<input name="email" type="email" autocomplete="username" required></label>
+        <label>비밀번호<input name="password" type="password" autocomplete="current-password" required></label>
+        <p id="login-error" class="error" role="alert"></p>
+        <div class="actions">
+            <button type="button" id="login-cancel">취소</button>
+            <button type="submit" class="primary">로그인</button>
+        </div>
+    </form>
+</dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
     'use strict';
-    const KEY = 'geichi-song-manager-v1';
+    const db = window.supabase?.createClient(
+        'https://grtymubsmmlypvuagebv.supabase.co',
+        'sb_publishable_v60u7qzHQ3QpLd2dOUh36A_9vHgJBpg'
+    );
+    const ownerId = 'ebc6435e-64cb-4aec-bf9c-cd48757bcd3b';
+    const imageBucket = db?.storage.from('studio-images');
+    let isAdmin = false;
+    let songsLoaded = false;
+    let writeInProgress = false;
+
+    function requireAdmin() {
+        if (!isAdmin || !songsLoaded) throw new Error('관리자 로그인과 곡 목록 로딩이 필요합니다.');
+    }
+
+    async function withWrite(action) {
+        requireAdmin();
+        if (writeInProgress) throw new Error('이전 저장이 진행 중입니다.');
+        writeInProgress = true;
+        try {
+            return await action();
+        } finally {
+            writeInProgress = false;
+        }
+    }
+
     const $ = id => document.getElementById(id);
     const form = $('form'), editor = $('editor');
     const field = name => form.elements.namedItem(name);
@@ -814,12 +862,13 @@
         singers: ['가수별 곡', '가수별 곡 목록과 공개 상태를 확인합니다.'],
         calendar: ['공개일 달력', '공개일이 입력된 곡을 월별로 확인합니다.']
     };
+
     function pageFromHash() {
         const tab = location.hash.slice(1);
         return Object.hasOwn(pages, tab) ? tab : 'songs';
     }
-    let songs = [], page = pageFromHash(), editing = null, query = '', filter = '', productionFilter = '음악',
-        storageError = '';
+
+    let songs = [], page = pageFromHash(), editing = null, query = '', filter = '', productionFilter = '음악';
     const h = value => String(value ?? '').replace(/[&<>"']/g, c => ({
         '&': '&amp;',
         '<': '&lt;',
@@ -833,18 +882,24 @@
     const badge = value => '<span class="pill ' + (style[value] || '') + '">' + h(status[value] || '미입력') + '</span>';
     const editButton = song => '<button type="button" class="row-btn" data-edit="' + h(song.id) + '" aria-label="' + h(song.title) + ' 수정">수정</button>';
     const empty = text => '<p class="empty">' + h(text) + '</p>';
-    try {
-        const stored = JSON.parse(localStorage.getItem(KEY) || '[]');
-        if (!Array.isArray(stored)) throw new Error();
-        songs = stored;
-    } catch {
-        storageError = '이 브라우저의 저장 기록을 읽을 수 없습니다.';
+
+    async function loadSongs() {
+        const {data, error} = await db.from('studio_library')
+            .select('songs').eq('owner_id', ownerId).maybeSingle();
+        if (error) throw error;
+        songs = data?.songs ?? [];
+        songsLoaded = true;
     }
 
-    function commit(next) {
-        if (storageError) throw new Error(storageError);
-        localStorage.setItem(KEY, JSON.stringify(next));
+    async function persistSongs(next) {
+        const {error} = await db.from('studio_library')
+            .upsert({owner_id: ownerId, songs: next}, {onConflict: 'owner_id'});
+        if (error) throw error;
         songs = next;
+    }
+
+    async function commit(next) {
+        await withWrite(() => persistSongs(next));
     }
 
     function nextWorkPanel() {
@@ -887,7 +942,7 @@
     }
 
     function canReorder() {
-        return page === 'songs' && !query.trim() && !filter &&
+        return isAdmin && songsLoaded && page === 'songs' && !query.trim() && !filter &&
             productionFilter === 'all' && orderDirection === 'asc';
     }
 
@@ -902,7 +957,7 @@
         if (orderDirection === 'desc') rows.reverse();
 
         if (!rows.length) {
-            return empty(songs.length ? '조건에 맞는 곡이 없습니다.' : '곡 등록을 눌러 첫 곡을 추가하세요.');
+            return empty(songs.length ? '조건에 맞는 곡이 없습니다.' : '등록된 곡이 없습니다.');
         }
 
         if (songViewMode === 'album') {
@@ -979,7 +1034,7 @@
         row.classList.add(dropAfter(event, row) ? 'drop-after' : 'drop-before');
     });
 
-    orderView.addEventListener('drop', event => {
+    orderView.addEventListener('drop', async event => {
         const row = event.target.closest('[data-order-id]');
         if (!draggedSongId || !canReorder() || !row) return;
         event.preventDefault();
@@ -998,7 +1053,7 @@
 
         next.splice(targetIndex + (after ? 1 : 0), 0, moved);
         try {
-            commit(next);
+            await commit(next);
             render();
             $('notice').textContent = '곡 순서를 저장했습니다.';
         } catch (error) {
@@ -1195,32 +1250,22 @@
         render();
     });
 
-    let imageDb;
-    const imageReads = new WeakMap();
+    const imageVersions = new Map();
 
-    function openImageDb() {
-        if (!imageDb) {
-            imageDb = new Promise((resolve, reject) => {
-                const request = indexedDB.open('geichi-images', 1);
-                request.onupgradeneeded = () => request.result.createObjectStore('images');
-                request.onsuccess = () => resolve(request.result);
-                request.onerror = () => reject(request.error);
-            }).catch(error => {
-                imageDb = null;
-                throw error;
-            });
-        }
-        return imageDb;
+    function imagePath(key) {
+        const name = Array.from(new TextEncoder().encode(key),
+            byte => byte.toString(16).padStart(2, '0')).join('');
+        return `studio/${name}`;
     }
 
-    async function imageTransaction(mode, action) {
-        const db = await openImageDb();
-        return new Promise((resolve, reject) => {
-            const transaction = db.transaction('images', mode);
-            const request = action(transaction.objectStore('images'));
-            transaction.oncomplete = () => resolve(request.result);
-            transaction.onabort = () => reject(transaction.error || new Error('이미지 저장소 작업이 중단됐습니다.'));
+    async function uploadImage(key, blob) {
+        const {error} = await imageBucket.upload(imagePath(key), blob, {
+            upsert: true,
+            contentType: blob.type,
+            cacheControl: '60'
         });
+        if (error) throw error;
+        imageVersions.set(key, Date.now());
     }
 
     function imageEditor(key, label) {
@@ -1236,45 +1281,33 @@
     </div>`;
     }
 
-    async function refreshImage(editor) {
-        const read = Symbol();
-        imageReads.set(editor, read);
-
-        const blob = await imageTransaction('readonly', store => store.get(editor.dataset.imageKey));
-        if (!editor.isConnected || imageReads.get(editor) !== read) return;
-
+    function refreshImage(editor) {
+        const key = editor.dataset.imageKey;
         const image = editor.querySelector('.image-preview');
         const remove = editor.querySelector('[data-image-remove]');
-        image.hidden = !blob;
-        if (remove) remove.hidden = !blob;
+        const {data} = imageBucket.getPublicUrl(imagePath(key));
+        const version = imageVersions.get(key);
 
-        if (!blob) {
-            image.removeAttribute('src');
-            return;
-        }
-
-        const reader = new FileReader();
-        reader.onload = () => {
-            if (editor.isConnected && imageReads.get(editor) === read) image.src = reader.result;
+        image.hidden = true;
+        if (remove) remove.hidden = true;
+        image.onload = () => {
+            image.hidden = false;
+            if (remove) remove.hidden = !isAdmin;
         };
-        reader.onerror = () => {
-            if (editor.isConnected && imageReads.get(editor) === read) {
-                image.hidden = true;
-                editor.querySelector('[data-image-message]').textContent = '미리보기를 표시할 수 없습니다.';
-            }
+        image.onerror = () => {
+            image.hidden = true;
+            if (remove) remove.hidden = true;
         };
-        reader.readAsDataURL(blob);
+        image.src = version ? `${data.publicUrl}?v=${version}` : data.publicUrl;
     }
 
     function refreshImages(root) {
-        for (const editor of root.querySelectorAll('[data-image-key]')) {
-            refreshImage(editor).catch(() => {
-                editor.querySelector('[data-image-message]').textContent = '이미지를 불러올 수 없습니다.';
-            });
-        }
+        if (!imageBucket) return;
+        for (const editor of root.querySelectorAll('[data-image-key]')) refreshImage(editor);
     }
 
     async function updateImage(editor, file) {
+        if (!isAdmin || !songsLoaded) return;
         const input = editor.querySelector('[data-image-file]');
         const remove = editor.querySelector('[data-image-remove]');
         const message = editor.querySelector('[data-image-message]');
@@ -1289,12 +1322,17 @@
                 if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
                     throw new Error('JPG, PNG, WebP 파일을 선택해 주세요.');
                 }
-                await imageTransaction('readwrite', store => store.put(file, key));
+                await withWrite(() => uploadImage(key, file));
             } else {
-                await imageTransaction('readwrite', store => store.delete(key));
+                await withWrite(async () => {
+                    const {error} = await imageBucket.remove([imagePath(key)]);
+                    if (error) throw error;
+                    imageVersions.set(key, Date.now());
+                });
             }
 
-            await refreshImage(editor);
+            refreshImage(editor);
+            refreshImages($('view'));
             message.textContent = file ? '이미지를 저장했습니다.' : '이미지를 삭제했습니다.';
         } catch (error) {
             message.textContent = error.message || '이미지를 변경할 수 없습니다.';
@@ -1315,8 +1353,8 @@
         const area = event.target.closest('[data-image-key]');
         const input = area?.querySelector('[data-image-file]');
 
-        event.dataTransfer.dropEffect = input && !input.disabled ? 'copy' : 'none';
-        if (input && !input.disabled) area.classList.add('image-drag-over');
+        event.dataTransfer.dropEffect = isAdmin && input && !input.disabled ? 'copy' : 'none';
+        if (isAdmin && input && !input.disabled) area.classList.add('image-drag-over');
     });
 
     document.addEventListener('dragleave', event => {
@@ -1338,7 +1376,7 @@
 
         const area = event.target.closest('[data-image-key]');
         const input = area?.querySelector('[data-image-file]');
-        if (!input || input.disabled) return;
+        if (!isAdmin || !input || input.disabled) return;
 
         const files = event.dataTransfer.files;
         if (files.length !== 1) {
@@ -1360,7 +1398,7 @@
 
     document.addEventListener('click', event => {
         const button = event.target.closest('[data-image-remove]');
-        if (!button || !confirm('등록된 이미지를 삭제할까요?')) return;
+        if (!isAdmin || !button || !confirm('등록된 이미지를 삭제할까요?')) return;
 
         updateImage(button.closest('[data-image-key]'), null);
     });
@@ -1373,11 +1411,12 @@
             else el.removeAttribute('aria-current');
         }
         const views = {songs: songPage, calendar: calendarPage};
-        $('view').innerHTML = views[page] ? views[page]() : grouped(page);
+        $('view').innerHTML = songsLoaded ? (views[page] ? views[page]() : grouped(page)) : '';
         refreshImages($('view'));
     }
 
     function edit(song) {
+        if (!isAdmin || !songsLoaded || writeInProgress) return;
         editing = song?.id ?? null;
         form.reset();
         $('error').textContent = '';
@@ -1400,145 +1439,6 @@
 
     $('add').addEventListener('click', () => edit());
 
-    function imageToDataUrl(blob) {
-        return new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(reader.result);
-            reader.onerror = () => reject(reader.error);
-            reader.readAsDataURL(blob);
-        });
-    }
-
-    async function exportBackupImages() {
-        const records = await imageTransaction('readonly', store => {
-            const records = [];
-            const request = store.openCursor();
-
-            request.onsuccess = () => {
-                const cursor = request.result;
-                if (!cursor) return;
-                records.push({key: cursor.key, blob: cursor.value});
-                cursor.continue();
-            };
-
-            return {result: records};
-        });
-
-        return Promise.all(records.map(async ({key, blob}) => ({
-            key,
-            dataUrl: await imageToDataUrl(blob)
-        })));
-    }
-
-    $('export-songs').addEventListener('click', async () => {
-        try {
-            if (storageError) throw new Error(storageError);
-
-            const backup = {version: 1, songs, images: await exportBackupImages()};
-            const blob = new Blob([JSON.stringify(backup)], {type: 'application/json'});
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-
-            link.href = url;
-            link.download = `geichi-backup-${koreaDate.format(new Date())}.json`;
-            document.body.append(link);
-            link.click();
-            link.remove();
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
-
-            $('notice').textContent = `곡 ${backup.songs.length}개와 이미지 ${backup.images.length}개를 내보냈습니다.`;
-        } catch (error) {
-            $('notice').textContent = error.message || '백업을 내보내지 못했습니다.';
-        }
-    });
-
-    const importFile = $('import-file');
-
-    $('import-songs').addEventListener('click', () => importFile.click());
-
-    function isValidBackupSong(song) {
-        if (!song || typeof song.id !== 'string' || !song.id.trim()) return false;
-        if (typeof song.title !== 'string' || !song.title.trim()) return false;
-        if (typeof song.special !== 'string' || typeof song.release !== 'string') return false;
-
-        if (song.release) {
-            const date = new Date(`${song.release}T00:00:00Z`);
-            if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== song.release) return false;
-        }
-
-        return ['names', 'singers', 'cast'].every(key =>
-            Array.isArray(song[key]) && song[key].every(value => typeof value === 'string')
-        );
-    }
-
-    importFile.addEventListener('change', async () => {
-        const file = importFile.files[0];
-        importFile.value = '';
-        if (!file) return;
-
-        try {
-            const backup = JSON.parse(await file.text());
-            const songsOnly = Array.isArray(backup);
-
-            if (!songsOnly && (backup?.version !== 1 || !Array.isArray(backup.images))) {
-                throw new Error('지원하는 백업 파일 형식이 아닙니다.');
-            }
-
-            const imported = songsOnly ? backup : backup.songs;
-            const images = songsOnly ? [] : backup.images.map(({key, dataUrl}) => {
-                const match = typeof dataUrl === 'string'
-                    ? /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+=*)$/.exec(dataUrl)
-                    : null;
-
-                if (typeof key !== 'string' || !/^(song|cast):.+/.test(key) || !match) {
-                    throw new Error('백업에 올바르지 않은 이미지가 있습니다.');
-                }
-
-                const bytes = Uint8Array.from(atob(match[2]), char => char.charCodeAt(0));
-                return {key, blob: new Blob([bytes], {type: match[1]})};
-            });
-
-            if (new Set(images.map(image => image.key)).size !== images.length) {
-                throw new Error('백업에 중복된 이미지 키가 있습니다.');
-            }
-
-            if (!Array.isArray(imported) || !imported.every(isValidBackupSong)) {
-                throw new Error('곡 백업 파일 형식이 올바르지 않습니다.');
-            }
-
-            if (new Set(imported.map(song => song.id)).size !== imported.length) {
-                throw new Error('백업 파일에 중복된 곡 ID가 있습니다.');
-            }
-
-            const imageNote = images.length ? ` 이미지 ${images.length}개도 등록·교체합니다.` : '';
-            if (!confirm(`현재 ${songs.length}곡을 백업의 ${imported.length}곡으로 교체할까요?${imageNote}`)) return;
-
-            const previousSongs = songs;
-            commit(imported);
-
-            try {
-                if (images.length) {
-                    await imageTransaction('readwrite', store => {
-                        for (const {key, blob} of images) store.put(blob, key);
-                        return {result: undefined};
-                    });
-                }
-            } catch (error) {
-                commit(previousSongs);
-                throw error;
-            }
-
-            commit(imported);
-            query = '';
-            filter = '';
-            render();
-            $('notice').textContent = `곡 ${imported.length}개와 이미지 ${images.length}개를 불러왔습니다.`;
-        } catch (error) {
-            $('notice').textContent = error instanceof SyntaxError
-                ? 'JSON 파일을 읽을 수 없습니다.'
-                : error.message || '불러오기에 실패했습니다.';
-        }
-    });
     $('cancel').addEventListener('click', () => editor.close());
     field('names').addEventListener('input', countNames);
     document.addEventListener('click', event => {
@@ -1548,13 +1448,13 @@
             return;
         }
         const button = event.target.closest('[data-edit]');
-        if (button) {
+        if (button && isAdmin) {
             const song = songs.find(s => s.id === button.dataset.edit);
             if (song) edit(song);
         }
     });
 
-    function updateSongResults() {
+    function saveSongView() {
         try {
             localStorage.setItem(SONG_VIEW_KEY, JSON.stringify({
                 query, filter, productionFilter, orderDirection, songViewMode
@@ -1563,6 +1463,10 @@
             $('notice').textContent = '보기 설정을 저장하지 못했습니다.';
         }
 
+    }
+
+    function updateSongResults() {
+        saveSongView();
         const results = $('results');
         results.innerHTML = resultRows();
         refreshImages(results);
@@ -1595,7 +1499,7 @@
         else return;
         updateSongResults();
     });
-    form.addEventListener('submit', event => {
+    form.addEventListener('submit', async event => {
         event.preventDefault();
         $('error').textContent = '';
         const title = field('title').value.trim();
@@ -1614,7 +1518,7 @@
             cast: unique(split(field('cast').value))
         };
         try {
-            commit(editing ? songs.map(s => s.id === editing ? song : s) : [...songs, song]);
+            await commit(editing ? songs.map(s => s.id === editing ? song : s) : [...songs, song]);
             editor.close();
             render();
             $('notice').textContent = '곡을 저장했습니다.';
@@ -1622,10 +1526,10 @@
             $('error').textContent = error.message || '저장에 실패했습니다.';
         }
     });
-    $('remove').addEventListener('click', () => {
-        if (!editing || !confirm('이 곡을 삭제할까요?')) return;
+    $('remove').addEventListener('click', async () => {
+        if (!isAdmin || !editing || writeInProgress || !confirm('이 곡을 삭제할까요?')) return;
         try {
-            commit(songs.filter(s => s.id !== editing));
+            await commit(songs.filter(s => s.id !== editing));
             editor.close();
             render();
             $('notice').textContent = '곡을 삭제했습니다.';
@@ -1640,8 +1544,82 @@
         page = nextPage;
         render();
     });
-    $('notice').textContent = storageError || '';
-    render();
+
+    function showSession(session) {
+        isAdmin = session?.user.id === ownerId;
+        document.body.classList.toggle('is-admin', isAdmin && songsLoaded);
+        $('admin-login').textContent = isAdmin ? '로그아웃' : '로그인';
+        if (!isAdmin && editor.open) editor.close();
+    }
+
+    const loginForm = $('login-form');
+    $('login-cancel').addEventListener('click', () => $('login-dialog').close());
+
+    $('admin-login').addEventListener('click', async () => {
+        if (writeInProgress) return;
+        if (!isAdmin) {
+            loginForm.reset();
+            $('login-error').textContent = '';
+            $('login-dialog').showModal();
+            return;
+        }
+        const {error} = await db.auth.signOut({scope: 'local'});
+        if (error) $('notice').textContent = error.message;
+    });
+
+    loginForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        const submit = loginForm.querySelector('[type="submit"]');
+        if (submit.disabled) return;
+        submit.disabled = true;
+        $('login-error').textContent = '';
+        try {
+            const fields = new FormData(loginForm);
+            const {data, error} = await db.auth.signInWithPassword({
+                email: String(fields.get('email')).trim(),
+                password: String(fields.get('password'))
+            });
+            if (error) throw error;
+            if (data.user?.id !== ownerId) {
+                await db.auth.signOut({scope: 'local'});
+                throw new Error('관리자 권한이 없는 계정입니다.');
+            }
+            await loadSongs();
+            showSession(data.session);
+            render();
+            $('notice').textContent = '';
+            loginForm.reset();
+            $('login-dialog').close();
+        } catch (error) {
+            $('login-error').textContent = error.message;
+        } finally {
+            submit.disabled = false;
+        }
+    });
+
+    async function startStudio() {
+        if (!db) throw new Error('Supabase 연결 모듈을 불러오지 못했습니다.');
+        const {data, error} = await db.auth.getSession();
+        if (error) throw error;
+        await loadSongs();
+        showSession(data.session);
+        db.auth.onAuthStateChange((event, session) => {
+            if (event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') return;
+            showSession(session);
+            render();
+        });
+        render();
+        $('notice').textContent = '';
+    }
+
+    $('notice').textContent = '곡 목록을 불러오는 중입니다.';
+    startStudio()
+        .catch(error => {
+            $('notice').textContent = `곡 목록을 불러오지 못했습니다. ${error.message}`;
+        })
+        .finally(() => {
+            $('admin-login').disabled = !db;
+        });
     let displayedDate = koreaDate.format(new Date());
 
     function refreshReleaseStatus() {
