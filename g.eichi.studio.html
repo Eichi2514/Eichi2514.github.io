@@ -1,0 +1,1011 @@
+<!doctype html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>그럴수이치 · 곡 관리</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg: #141518;
+            --panel: #1d1e23;
+            --border: #34353d;
+            --text: #f8f5f2;
+            --muted: #b9b8c2;
+            --accent: #da312b
+        }
+
+        * {
+            box-sizing: border-box
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font: 15px/1.55 system-ui, sans-serif
+        }
+
+        header {
+            border-bottom: 1px solid var(--border);
+            background: #191a1e
+        }
+
+        .wrap {
+            max-width: 1100px;
+            margin: auto;
+            padding: 16px 22px
+        }
+
+        header .wrap, .bar, .actions {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap
+        }
+
+        .brand {
+            font-size: 16px;
+            font-weight: 800
+        }
+
+        .brand span {
+            display: inline-grid;
+            place-items: center;
+            background: var(--accent);
+            width: 29px;
+            height: 29px;
+            border-radius: 8px;
+            margin-right: 8px
+        }
+
+        button, input, select, textarea {
+            font: inherit;
+            color: inherit
+        }
+
+        button {
+            cursor: pointer;
+            border: 1px solid var(--border);
+            background: #282930;
+            border-radius: 8px;
+            padding: 8px 11px
+        }
+
+        button:hover {
+            background: #363740
+        }
+
+        button.primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: white;
+            font-weight: 700
+        }
+
+        button[aria-current] {
+            background: #3b272b;
+            color: #ffb2a9;
+            border-color: #63383c
+        }
+
+        :focus-visible {
+            outline: 2px solid #ff9f96;
+            outline-offset: 2px
+        }
+
+        main.wrap {
+            padding-top: 28px;
+            padding-bottom: 45px
+        }
+
+        .hero {
+            border: 1px solid #583036;
+            background: linear-gradient(100deg, #312025, #231d23);
+            border-radius: 16px;
+            padding: 22px;
+            margin-bottom: 17px
+        }
+
+        h1, h2, h3, p {
+            margin: 0
+        }
+
+        h1 {
+            font-size: 27px;
+            letter-spacing: -.04em
+        }
+
+        h2 {
+            font-size: 17px;
+            margin-bottom: 7px
+        }
+
+        h3 {
+            font-size: 15px
+        }
+
+        .muted, small {
+            color: var(--muted)
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns:repeat(4, minmax(0, 1fr));
+            gap: 10px;
+            margin-bottom: 17px
+        }
+
+        .stat, .panel {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 13px
+        }
+
+        .stat strong {
+            display: block;
+            font-size: 23px
+        }
+
+        .panel {
+            margin-bottom: 12px
+        }
+
+        .scroll {
+            overflow: auto
+        }
+
+        .toolbar {
+            margin-bottom: 12px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            white-space: nowrap
+        }
+
+        th, td {
+            padding: 10px;
+            border-bottom: 1px solid var(--border)
+        }
+
+        th {
+            color: var(--muted);
+            font-size: 12px
+        }
+
+        tr:last-child td {
+            border-bottom: 0
+        }
+
+        a {
+            color: #ffb2a9
+        }
+
+        .pill {
+            background: #32323b;
+            border-radius: 6px;
+            padding: 3px 7px;
+            font-size: 12px
+        }
+
+        .pill.done {
+            background: #24392d;
+            color: #b5e8c1
+        }
+
+        .pill.planned {
+            background: #3d3023;
+            color: #f5c48d
+        }
+
+        .empty {
+            padding: 24px 10px;
+            text-align: center;
+            color: var(--muted)
+        }
+
+        dialog {
+            background: var(--panel);
+            color: var(--text);
+            border: 1px solid #4a4b55;
+            border-radius: 14px;
+            width: min(660px, calc(100% - 24px));
+            max-height: 90vh;
+            padding: 0
+        }
+
+        dialog::backdrop {
+            background: #0009
+        }
+
+        form {
+            padding: 18px
+        }
+
+        .fields {
+            display: grid;
+            grid-template-columns:1fr 1fr;
+            gap: 11px;
+            margin: 12px 0
+        }
+
+        .wide {
+            grid-column: 1/-1
+        }
+
+        label {
+            display: grid;
+            gap: 4px;
+            font-size: 13px
+        }
+
+        input, select, textarea {
+            background: #141518;
+            border: 1px solid #4a4b55;
+            border-radius: 8px;
+            padding: 8px;
+            max-width: 100%;
+            min-width: 0
+        }
+
+        textarea {
+            min-height: 68px;
+            resize: vertical
+        }
+
+        .actions {
+            justify-content: flex-end
+        }
+
+        .error {
+            margin-right: auto;
+            color: #ffacaa
+        }
+
+        .row-btn {
+            padding: 4px 9px;
+            font-size: 13px
+        }
+
+        ol, ul {
+            margin: 8px 0;
+            padding-left: 24px
+        }
+
+        .group-picker {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .group-picker button {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .group-picker button[aria-pressed="true"] {
+            background: #3b272b;
+            border-color: #8a484b;
+            color: #ffb2a9;
+        }
+
+        .group-detail .song-title {
+            min-width: 160px;
+            white-space: normal;
+        }
+
+        .group-detail .pill {
+            white-space: nowrap;
+        }
+
+        @media (max-width: 580px) {
+            .wrap {
+                padding-inline: 12px
+            }
+
+            .stats {
+                grid-template-columns:1fr 1fr
+            }
+
+            .hero {
+                padding: 15px
+            }
+
+            .fields {
+                grid-template-columns:1fr
+            }
+        }
+
+        .drag-handle {
+            cursor: grab;
+            color: var(--muted);
+            padding: 4px;
+            user-select: none;
+        }
+
+        .drag-handle:active {
+            cursor: grabbing;
+        }
+
+        .order-hint {
+            color: var(--muted);
+            font-size: 13px;
+            margin-bottom: 8px;
+        }
+
+        .drop-before td {
+            box-shadow: inset 0 2px #ff9f96;
+        }
+
+        .drop-after td {
+            box-shadow: inset 0 -2px #ff9f96;
+        }
+
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+            min-width: 560px;
+            margin-top: 12px;
+            border-top: 1px solid var(--border);
+            border-left: 1px solid var(--border);
+        }
+
+        .calendar-weekday, .calendar-day {
+            border-right: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+            padding: 7px;
+        }
+
+        .calendar-weekday {
+            text-align: center;
+            color: var(--muted);
+        }
+
+        .calendar-day {
+            min-height: 82px;
+        }
+
+        .calendar-today {
+            background: #38252a;
+        }
+
+        .calendar-song {
+            display: block;
+            width: 100%;
+            margin-top: 4px;
+            padding: 4px 6px;
+            font-size: 12px;
+            text-align: left;
+            overflow-wrap: anywhere;
+        }
+
+        .calendar-song.published {
+            background: #24392d;
+            color: #b5e8c1;
+        }
+
+        .calendar-song.scheduled {
+            background: #3d3023;
+            color: #f5c48d;
+        }
+
+        .cast-chart {
+            display: flex;
+            gap: 12px;
+            overflow-x: auto;
+            list-style: none;
+            margin: 12px 0 0;
+            padding: 0 0 6px;
+        }
+
+        .cast-chart li {
+            display: grid;
+            flex: 1 0 48px;
+            grid-template-rows: auto 120px auto;
+            justify-items: center;
+            gap: 6px;
+            text-align: center;
+        }
+
+        .cast-chart li > span:first-child {
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .cast-chart strong {
+            max-width: 100%;
+            overflow-wrap: anywhere;
+        }
+
+        .cast-chart-track {
+            display: flex;
+            align-items: flex-end;
+            width: min(34px, 100%);
+            height: 120px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .cast-chart-track > span {
+            display: block;
+            width: 100%;
+            border-radius: 5px 5px 0 0;
+            background: #858694;
+        }
+
+        .cast-chart .is-selected .cast-chart-track > span {
+            background: var(--accent);
+        }
+    </style>
+</head>
+<body>
+<header>
+    <div class="wrap">
+        <div class="brand"><span>♪</span>그럴수이치</div>
+        <nav aria-label="관리 화면">
+            <button type="button" data-page="songs">곡 목록</button>
+            <button type="button" data-page="cast">등장인물</button>
+            <button type="button" data-page="singers">가수별 곡</button>
+            <button type="button" data-page="calendar">공개일 달력</button>
+        </nav>
+    </div>
+</header>
+<main class="wrap">
+    <section class="hero bar">
+        <div><h1 id="heading">곡 관리</h1>
+            <p class="muted" id="description"></p></div>
+        <div class="actions">
+            <button type="button" id="export-songs">내보내기</button>
+            <button type="button" id="import-songs">불러오기</button>
+            <input type="file" id="import-file" accept=".json,application/json" hidden>
+            <button type="button" class="primary" id="add">＋ 곡 등록</button>
+        </div>
+    </section>
+    <div id="view"></div>
+    <p id="notice" class="muted" role="status"></p>
+</main>
+<dialog id="editor" aria-labelledby="editor-title">
+    <form id="form">
+        <h2 id="editor-title">곡 등록</h2>
+        <div class="fields">
+            <label class="wide">곡 제목<input name="title" required maxlength="160"></label>
+            <label>공개일 또는 예정일<input name="release" type="date"></label>
+            <label>제작 단계
+                <select name="production">
+                    <option value="">미입력</option>
+                    <option value="아이디어">아이디어</option>
+                    <option value="음악">음악</option>
+                    <option value="완료">완료</option>
+                </select>
+            </label>
+            <label>가수<input name="singers" placeholder="여러 명이면 쉼표로 구분"></label>
+            <label>특집명<input name="special" placeholder="특집곡일 때 입력"></label>
+            <label class="wide">참여 이름<textarea name="names" placeholder="쉼표 또는 줄바꿈으로 구분"></textarea><small
+                    id="name-count">0명</small></label>
+            <label class="wide">등장인물<textarea name="cast" placeholder="쉼표 또는 줄바꿈으로 구분"></textarea></label>
+        </div>
+        <div class="actions"><span class="error" id="error" role="alert"></span>
+            <button type="button" id="remove" hidden>삭제</button>
+            <button type="button" id="cancel">취소</button>
+            <button class="primary" type="submit">저장</button>
+        </div>
+    </form>
+</dialog>
+<script>
+    'use strict';
+    const KEY = 'geichi-song-manager-v1';
+    const $ = id => document.getElementById(id);
+    const form = $('form'), editor = $('editor');
+    const field = name => form.elements.namedItem(name);
+    const status = {published: '공개', scheduled: '예정', unpublished: '미공개'};
+    const koreaDate = new Intl.DateTimeFormat('sv-SE', {timeZone: 'Asia/Seoul'});
+    const releaseStatus = (song, today = koreaDate.format(new Date())) =>
+        !song.release ? 'unpublished' : song.release > today ? 'scheduled' : 'published';
+    const style = {published: 'done', scheduled: 'planned'};
+    const pages = {
+        songs: ['곡 관리', '공개일에 따라 공개 상태가 자동으로 표시됩니다.'],
+        cast: ['등장인물', '같은 곡에 입력한 등장인물은 곡당 한 번씩 집계합니다.'],
+        singers: ['가수별 곡', '가수별 곡 목록과 공개 상태를 확인합니다.'],
+        calendar: ['공개일 달력', '공개일이 입력된 곡을 월별로 확인합니다.']
+    };
+    let songs = [], page = 'songs', editing = null, query = '', filter = '', productionFilter = '음악',
+        storageError = '';
+    const h = value => String(value ?? '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    }[c]));
+    const split = value => value.split(/[,，\n]/u).map(x => x.trim()).filter(Boolean);
+    const unique = values => [...new Set(values)];
+    const sorted = () => [...songs].sort((a, b) => (a.release || '9999').localeCompare(b.release || '9999') || a.title.localeCompare(b.title, 'ko'));
+    const badge = value => '<span class="pill ' + (style[value] || '') + '">' + h(status[value] || '미입력') + '</span>';
+    const editButton = song => '<button type="button" class="row-btn" data-edit="' + h(song.id) + '" aria-label="' + h(song.title) + ' 수정">수정</button>';
+    const empty = text => '<p class="empty">' + h(text) + '</p>';
+    try {
+        const stored = JSON.parse(localStorage.getItem(KEY) || '[]');
+        if (!Array.isArray(stored)) throw new Error();
+        songs = stored;
+    } catch {
+        storageError = '이 브라우저의 저장 기록을 읽을 수 없습니다.';
+    }
+
+    function commit(next) {
+        if (storageError) throw new Error(storageError);
+        localStorage.setItem(KEY, JSON.stringify(next));
+        songs = next;
+    }
+
+    function nextWorkPanel() {
+        const index = songs.findIndex(song => song.production === '음악');
+
+        if (index === -1) {
+            return '<section class="panel"><h2>다음 작업</h2><p class="muted">뮤비 제작 대기곡이 없습니다.</p></section>';
+        }
+
+        const song = songs[index];
+        return `<section class="panel">
+        <div class="bar">
+            <div>
+                <h2>다음 작업</h2>
+                <p><strong>${index + 1}번 ${h(song.title)}</strong> · 뮤비 제작</p>
+            </div>
+            ${editButton(song)}
+        </div>
+    </section>`;
+    }
+
+    let orderDirection = 'asc';
+
+    function canReorder() {
+        return page === 'songs' && !query.trim() && !filter &&
+            productionFilter === 'all' && orderDirection === 'asc';
+    }
+
+    function resultRows() {
+        const term = query.trim().toLocaleLowerCase('ko');
+        const rows = songs.map((song, index) => ({song, number: index + 1}))
+            .filter(({song}) => (!filter || releaseStatus(song) === filter) &&
+                (productionFilter === 'all' || (song.production || '') === productionFilter) &&
+                [song.title, song.special, ...song.names, ...song.singers, ...song.cast]
+                    .join(' ').toLocaleLowerCase('ko').includes(term));
+
+        if (orderDirection === 'desc') rows.reverse();
+
+        if (!rows.length) {
+            return empty(songs.length ? '조건에 맞는 곡이 없습니다.' : '곡 등록을 눌러 첫 곡을 추가하세요.');
+        }
+
+        const reorder = canReorder();
+        const headings = ['순번', '곡 제목', '공개일', '제작 단계', '공개 상태', '특집', '참여 이름', '가수', '등장인물', '관리'];
+        const body = rows.map(({song: s, number}) => `
+        <tr data-order-id="${h(s.id)}">
+            <td>${reorder ? '<span class="drag-handle" draggable="true" title="끌어서 순서 변경">⠿</span> ' : ''}${number}</td>
+            <td><strong>${h(s.title)}</strong></td>
+            <td>${h(s.release || '미정')}</td>
+            <td>${h(s.production || '미입력')}</td>
+            <td>${badge(releaseStatus(s))}</td>
+            <td>${h(s.special || '—')}</td>
+            <td>${s.names.length ? `<details><summary>${s.names.length}명</summary><small>${h(s.names.join(', '))}</small></details>` : '미입력'}</td>
+            <td>${h(s.singers.join(', ') || '—')}</td>
+            <td>${h(s.cast.join(', ') || '—')}</td>
+            <td>${editButton(s)}</td>
+        </tr>
+    `).join('');
+
+        return `<p class="order-hint">${reorder ? '⠿를 끌어 곡 순서를 변경할 수 있습니다.' : '순서를 변경하려면 오름차순을 선택하고 검색어와 필터를 해제하세요.'}</p>
+        <div class="scroll"><table><thead><tr>${headings.map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
+    }
+
+    let draggedSongId = null;
+    const orderView = $('view');
+
+    function clearDropMarker() {
+        orderView.querySelector('.drop-before, .drop-after')?.classList.remove('drop-before', 'drop-after');
+    }
+
+    function dropAfter(event, row) {
+        const rect = row.getBoundingClientRect();
+        return event.clientY >= rect.top + rect.height / 2;
+    }
+
+    orderView.addEventListener('dragstart', event => {
+        const handle = event.target.closest('.drag-handle');
+        if (!handle || !canReorder()) return;
+        draggedSongId = handle.closest('[data-order-id]').dataset.orderId;
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', draggedSongId);
+    });
+
+    orderView.addEventListener('dragover', event => {
+        clearDropMarker();
+        const row = event.target.closest('[data-order-id]');
+        if (!draggedSongId || !canReorder() || !row || row.dataset.orderId === draggedSongId) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'move';
+        row.classList.add(dropAfter(event, row) ? 'drop-after' : 'drop-before');
+    });
+
+    orderView.addEventListener('drop', event => {
+        const row = event.target.closest('[data-order-id]');
+        if (!draggedSongId || !canReorder() || !row) return;
+        event.preventDefault();
+
+        const sourceId = draggedSongId;
+        const targetId = row.dataset.orderId;
+        const after = dropAfter(event, row);
+        draggedSongId = null;
+        clearDropMarker();
+        if (sourceId === targetId) return;
+
+        const moved = songs.find(song => song.id === sourceId);
+        const next = songs.filter(song => song.id !== sourceId);
+        const targetIndex = next.findIndex(song => song.id === targetId);
+        if (!moved || targetIndex < 0) return;
+
+        next.splice(targetIndex + (after ? 1 : 0), 0, moved);
+        try {
+            commit(next);
+            render();
+            $('notice').textContent = '곡 순서를 저장했습니다.';
+        } catch (error) {
+            $('notice').textContent = error.message || '곡 순서를 저장하지 못했습니다.';
+        }
+    });
+
+    document.addEventListener('dragend', () => {
+        draggedSongId = null;
+        clearDropMarker();
+    });
+
+    function songPage() {
+        const stats = [['전체', songs.length], ...Object.entries(status).map(([k, v]) => [v, songs.filter(s => releaseStatus(s) === k).length])];
+        return nextWorkPanel() + '<section class="stats">' + stats.map(([label, n]) => '<div class="stat"><small>' + label + '</small><strong>' + n + '곡</strong></div>').join('') + '</section>' +
+            '<section class="panel"><div class="toolbar"><input id="query" aria-label="곡 검색" placeholder="제목·이름·가수·등장인물 검색" value="' + h(query) + '">' +
+            `<select id="production-filter" aria-label="제작 단계 필터">
+                <option value="all">전체</option>
+                ${Array.from(field('production').options, option =>
+                `<option value="${h(option.value)}"${option.value === productionFilter ? ' selected' : ''}>${h(option.textContent.trim())}</option>`
+            ).join('')}
+            </select>` +
+            '<select id="filter" aria-label="공개 상태 필터"><option value="">전체</option>' + Object.entries(status).map(([k, v]) => '<option value="' + k + '" ' + (k === filter ? 'selected' : '') + '>' + v + '</option>').join('') +
+            '</select>' +
+            `<select id="order-direction" aria-label="순번 정렬">
+                <option value="asc"${orderDirection === 'asc' ? ' selected' : ''}>오름차순</option>
+                <option value="desc"${orderDirection === 'desc' ? ' selected' : ''}>내림차순</option>
+            </select>` +
+            '</div><div id="results">' + resultRows() + '</div></section>';
+    }
+
+    const selectedGroup = {cast: null, singers: null};
+
+    function grouped(key) {
+        const isCast = key === 'cast';
+        const unit = isCast ? '회' : '곡';
+        const groups = new Map();
+
+        for (const song of sorted()) {
+            for (const name of unique(song[key])) {
+                if (!groups.has(name)) groups.set(name, []);
+                groups.get(name).push(song);
+            }
+        }
+
+        if (!groups.size) {
+            return '<section class="panel">' +
+                empty(isCast ? '등록된 등장인물이 없습니다.' : '등록된 가수가 없습니다.') +
+                '</section>';
+        }
+
+        const entries = [...groups].sort(([a, aSongs], [b, bSongs]) =>
+            (isCast ? bSongs.length - aSongs.length : 0) || a.localeCompare(b, 'ko')
+        );
+        const selected = groups.has(selectedGroup[key]) ? selectedGroup[key] : entries[0][0];
+        const list = groups.get(selected);
+        const maxAppearances = entries[0][1].length;
+        const chart = isCast ? `
+            <section class="panel">
+                <h2>인물별 출연 횟수</h2>
+                <ul class="cast-chart">
+                    ${entries.map(([name, songs]) => `
+                        <li class="${name === selected ? 'is-selected' : ''}">
+                            <span>${songs.length}회</span>
+                            <span class="cast-chart-track" aria-hidden="true">
+                                <span style="height: ${songs.length / maxAppearances * 100}%"></span>
+                            </span>
+                            <strong>${h(name)}</strong>
+                        </li>
+                `).join('')}
+                </ul>
+            </section>
+        ` : '';
+
+        const buttons = entries.map(([name, songs]) =>
+            `<button type="button" data-group="${h(name)}" aria-pressed="${name === selected}">
+                <strong>${h(name)}</strong><span class="pill">${songs.length}${unit}</span>
+            </button>`
+        ).join('');
+
+        const rows = list.map(song =>
+            `<tr>
+                <td class="song-title">${h(song.title)}</td>
+                <td>${h(song.release || '미정')}</td>
+                <td>${badge(releaseStatus(song))}</td>
+                <td>${editButton(song)}</td>
+            </tr>`
+        ).join('');
+
+        return `
+            <section class="panel group-picker" aria-label="${isCast ? '등장인물' : '가수'} 선택">
+                ${buttons}
+            </section>
+            ${chart}
+            <section class="panel group-detail">
+                <h2>${h(selected)} · ${list.length}${unit}</h2>
+                <div class="scroll">
+                    <table>
+                        <thead><tr>
+                            <th scope="col">곡 제목</th>
+                            <th scope="col">공개일</th>
+                            <th scope="col">공개 상태</th>
+                            <th scope="col">관리</th>
+                        </tr></thead>
+                        <tbody>${rows}</tbody>
+                    </table>
+                </div>
+            </section>`;
+    }
+
+    $('view').addEventListener('click', event => {
+        const button = event.target.closest('[data-group]');
+        if (!button) return;
+
+        selectedGroup[page] = button.dataset.group;
+        render();
+        $('view').querySelector('[data-group][aria-pressed="true"]')?.focus();
+    });
+
+    const currentCalendarMonth = () => koreaDate.format(new Date()).slice(0, 7);
+    let calendarMonth = currentCalendarMonth();
+
+    function calendarPage() {
+        const [year, month] = calendarMonth.split('-').map(Number);
+        const first = new Date(Date.UTC(year, month - 1, 1));
+        const offset = first.getUTCDay();
+        const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
+        const today = koreaDate.format(new Date());
+        const byDate = new Map();
+
+        for (const song of sorted()) {
+            if (song.release?.slice(0, 7) !== calendarMonth) continue;
+            if (!byDate.has(song.release)) byDate.set(song.release, []);
+            byDate.get(song.release).push(song);
+        }
+
+        const weekdays = ['일', '월', '화', '수', '목', '금', '토']
+            .map(day => `<div class="calendar-weekday">${day}</div>`).join('');
+        const blanks = '<div class="calendar-day"></div>'.repeat(offset);
+        const dates = Array.from({length: days}, (_, index) => {
+            const day = index + 1;
+            const date = `${calendarMonth}-${String(day).padStart(2, '0')}`;
+            const events = (byDate.get(date) || []).map(song =>
+                `<button type="button" class="calendar-song ${releaseStatus(song, today)}" data-edit="${h(song.id)}" title="${h(song.title)}">${h(song.title)}</button>`
+            ).join('');
+            return `<div class="calendar-day${date === today ? ' calendar-today' : ''}"><strong>${day}</strong>${events}</div>`;
+        }).join('');
+
+        return `<section class="panel">
+        <div class="bar">
+            <h2>${year}년 ${month}월</h2>
+            <div class="actions">
+                <button type="button" data-calendar-month="-1">‹ 이전 달</button>
+                <button type="button" data-calendar-month="0">이번 달</button>
+                <button type="button" data-calendar-month="1">다음 달 ›</button>
+            </div>
+        </div>
+        <div class="scroll"><div class="calendar-grid">${weekdays}${blanks}${dates}</div></div>
+    </section>`;
+    }
+
+    $('view').addEventListener('click', event => {
+        const button = event.target.closest('[data-calendar-month]');
+        if (!button) return;
+
+        const step = Number(button.dataset.calendarMonth);
+        const [year, month] = calendarMonth.split('-').map(Number);
+        calendarMonth = step === 0 ? currentCalendarMonth()
+            : new Date(Date.UTC(year, month - 1 + step, 1)).toISOString().slice(0, 7);
+        render();
+    });
+
+    function render() {
+        $('heading').textContent = pages[page][0];
+        $('description').textContent = pages[page][1];
+        for (const el of document.querySelectorAll('[data-page]')) {
+            if (el.dataset.page === page) el.setAttribute('aria-current', 'page');
+            else el.removeAttribute('aria-current');
+        }
+        const views = {songs: songPage, calendar: calendarPage};
+        $('view').innerHTML = views[page] ? views[page]() : grouped(page);
+    }
+
+    function edit(song) {
+        editing = song?.id ?? null;
+        form.reset();
+        $('error').textContent = '';
+        $('editor-title').textContent = song ? '곡 수정' : '곡 등록';
+        $('remove').hidden = !song;
+        for (const k of ['title', 'release', 'special', 'production']) field(k).value = song?.[k] || '';
+        for (const k of ['singers', 'names', 'cast']) field(k).value = song?.[k]?.join(', ') || '';
+        countNames();
+        editor.showModal();
+        field('title').focus();
+    }
+
+    function countNames() {
+        $('name-count').textContent = split(field('names').value).length + '명';
+    }
+
+    $('add').addEventListener('click', () => edit());
+
+    $('export-songs').addEventListener('click', () => {
+        if (storageError) {
+            $('notice').textContent = storageError;
+            return;
+        }
+
+        const blob = new Blob([JSON.stringify(songs, null, 2)], {
+            type: 'application/json'
+        });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+
+        link.href = url;
+        link.download = `geichi-songs-${koreaDate.format(new Date())}.json`;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+
+    const importFile = $('import-file');
+
+    $('import-songs').addEventListener('click', () => importFile.click());
+
+    function isValidBackupSong(song) {
+        if (!song || typeof song.id !== 'string' || !song.id.trim()) return false;
+        if (typeof song.title !== 'string' || !song.title.trim()) return false;
+        if (typeof song.special !== 'string' || typeof song.release !== 'string') return false;
+
+        if (song.release) {
+            const date = new Date(`${song.release}T00:00:00Z`);
+            if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== song.release) return false;
+        }
+
+        return ['names', 'singers', 'cast'].every(key =>
+            Array.isArray(song[key]) && song[key].every(value => typeof value === 'string')
+        );
+    }
+
+    importFile.addEventListener('change', async () => {
+        const file = importFile.files[0];
+        importFile.value = '';
+        if (!file) return;
+
+        try {
+            const imported = JSON.parse(await file.text());
+
+            if (!Array.isArray(imported) || !imported.every(isValidBackupSong)) {
+                throw new Error('곡 백업 파일 형식이 올바르지 않습니다.');
+            }
+
+            if (new Set(imported.map(song => song.id)).size !== imported.length) {
+                throw new Error('백업 파일에 중복된 곡 ID가 있습니다.');
+            }
+
+            if (!confirm(`현재 ${songs.length}곡을 백업의 ${imported.length}곡으로 교체할까요?`)) return;
+
+            commit(imported);
+            query = '';
+            filter = '';
+            render();
+            $('notice').textContent = `${imported.length}곡을 불러왔습니다.`;
+        } catch (error) {
+            $('notice').textContent = error instanceof SyntaxError
+                ? 'JSON 파일을 읽을 수 없습니다.'
+                : error.message || '불러오기에 실패했습니다.';
+        }
+    });
+    $('cancel').addEventListener('click', () => editor.close());
+    field('names').addEventListener('input', countNames);
+    document.addEventListener('click', event => {
+        const tab = event.target.closest('[data-page]');
+        if (tab) {
+            page = tab.dataset.page;
+            render();
+        }
+        const button = event.target.closest('[data-edit]');
+        if (button) {
+            const song = songs.find(s => s.id === button.dataset.edit);
+            if (song) edit(song);
+        }
+    });
+    $('view').addEventListener('input', event => {
+        if (event.target.id === 'query') {
+            query = event.target.value;
+            $('results').innerHTML = resultRows();
+        }
+    });
+    $('view').addEventListener('change', event => {
+        const {id, value} = event.target;
+
+        if (id === 'filter') filter = value;
+        else if (id === 'production-filter') productionFilter = value;
+        else if (id === 'order-direction') orderDirection = value;
+        else return;
+
+        $('results').innerHTML = resultRows();
+    });
+    form.addEventListener('submit', event => {
+        event.preventDefault();
+        $('error').textContent = '';
+        const title = field('title').value.trim();
+        if (!title) {
+            $('error').textContent = '곡 제목을 입력해 주세요.';
+            return;
+        }
+        const song = {
+            id: editing || (crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('')),
+            title,
+            release: field('release').value,
+            production: field('production').value,
+            special: field('special').value.trim(),
+            singers: unique(split(field('singers').value)),
+            names: split(field('names').value),
+            cast: unique(split(field('cast').value))
+        };
+        try {
+            commit(editing ? songs.map(s => s.id === editing ? song : s) : [...songs, song]);
+            editor.close();
+            render();
+            $('notice').textContent = '곡을 저장했습니다.';
+        } catch (error) {
+            $('error').textContent = error.message || '저장에 실패했습니다.';
+        }
+    });
+    $('remove').addEventListener('click', () => {
+        if (!editing || !confirm('이 곡을 삭제할까요?')) return;
+        try {
+            commit(songs.filter(s => s.id !== editing));
+            editor.close();
+            render();
+            $('notice').textContent = '곡을 삭제했습니다.';
+        } catch (error) {
+            $('error').textContent = error.message || '삭제에 실패했습니다.';
+        }
+    });
+    $('notice').textContent = storageError || '기록은 이 브라우저에 저장됩니다.';
+    render();
+    let displayedDate = koreaDate.format(new Date());
+
+    function refreshReleaseStatus() {
+        const today = koreaDate.format(new Date());
+        if (today === displayedDate) return;
+        displayedDate = today;
+        render();
+    }
+
+    setInterval(refreshReleaseStatus, 1000);
+    document.addEventListener('visibilitychange', refreshReleaseStatus);
+</script>
+</body>
+</html>
