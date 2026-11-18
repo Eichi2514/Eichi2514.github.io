@@ -503,10 +503,22 @@
             gap: 12px;
         }
 
-        .song-overview { gap: 20px; }
-        .song-overview:has(#song-image:empty) { grid-template-columns: 1fr; }
-        #song-image:empty, #song-image [data-image-message]:empty { display: none; }
-        #song-image .image-editor { margin: 0; }
+        .song-overview {
+            gap: 20px;
+        }
+
+        .song-overview:has(#song-image:empty) {
+            grid-template-columns: 1fr;
+        }
+
+        #song-image:empty, #song-image [data-image-message]:empty {
+            display: none;
+        }
+
+        #song-image .image-editor {
+            margin: 0;
+        }
+
         #song-image .image-preview {
             width: 100%;
             max-width: none;
@@ -515,21 +527,50 @@
             background: #131316;
             vertical-align: top;
         }
-        #song-image .image-actions { margin-top: 8px; flex-wrap: wrap; align-items: center; }
+
+        #song-image .image-actions {
+            margin-top: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
         #editor .actions {
             padding: 12px 24px;
             border-top: 1px solid var(--border);
             background: #202126;
             flex: none;
         }
-        #editor .actions #remove { margin-right: auto; color: #ffaaa4; }
-        #editor .actions button { min-width: 66px; }
-        #editor #error:empty { display: none; }
-        #editor #error { flex-basis: 100%; }
-        #lyrics-match { color: var(--muted); font-size: 13px; }
+
+        #editor .actions #remove {
+            margin-right: auto;
+            color: #ffaaa4;
+        }
+
+        #editor .actions button {
+            min-width: 66px;
+        }
+
+        #editor #error:empty {
+            display: none;
+        }
+
+        #editor #error {
+            flex-basis: 100%;
+        }
+
+        #lyrics-match {
+            color: var(--muted);
+            font-size: 13px;
+        }
+
         @media (max-width: 650px) {
-            .song-overview { grid-template-columns: 1fr; }
-            #editor .fields, #editor .actions, #editor-title { padding: 12px 16px; }
+            .song-overview {
+                grid-template-columns: 1fr;
+            }
+
+            #editor .fields, #editor .actions, #editor-title {
+                padding: 12px 16px;
+            }
         }
 
         #song-image .image-actions label {
@@ -619,6 +660,7 @@
         }
 
         .album-info > strong {
+            font-size: 0.9em;
             overflow-wrap: anywhere;
         }
 
@@ -786,8 +828,14 @@
             white-space: nowrap;
         }
 
-        body:not(.is-admin) :is([data-page="special"], #add, .row-btn[data-edit], .image-actions, .order-hint, [data-image-remove]) {
+        body:not(.is-admin) :is([data-page="special"], [data-page="admin"], #add, .row-btn[data-edit], .image-actions, .order-hint, [data-image-remove]) {
             display: none;
+        }
+
+        #admin-text {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            font: inherit;
         }
 
         .special-scroll {
@@ -854,6 +902,7 @@
             <button type="button" data-page="singers">가수별 곡</button>
             <button type="button" data-page="special">특집</button>
             <button type="button" data-page="calendar">공개일 달력</button>
+            <button type="button" data-page="admin">관리자</button>
         </nav>
     </div>
 </header>
@@ -899,7 +948,9 @@
     <form method="dialog">
         <h2 id="lyrics-title"></h2>
         <p id="lyrics-text"></p>
-        <div class="actions"><button type="submit" autofocus>닫기</button></div>
+        <div class="actions">
+            <button type="submit" autofocus>닫기</button>
+        </div>
     </form>
 </dialog>
 <dialog id="login-dialog" aria-labelledby="login-title">
@@ -951,6 +1002,7 @@
         !song.release ? 'unpublished' : song.release > today ? 'scheduled' : 'published';
     const style = {published: 'done', scheduled: 'planned'};
     const pages = {
+        admin: ['관리자', '전체 곡 목록과 가사를 복사합니다.'],
         songs: ['곡 관리', '공개일에 따라 공개 상태가 자동으로 표시됩니다.'],
         cast: ['등장인물', '같은 곡에 입력한 등장인물은 곡당 한 번씩 집계합니다.'],
         singers: ['가수별 곡', '가수별 곡 목록과 공개 상태를 확인합니다.'],
@@ -1199,6 +1251,83 @@
 
     const specialSizes = [5, 10, 15, 20, 25, 30];
     let specialSize = 20;
+
+
+    const seasonalSchedule = "4월 벚꽃(첫째주 금요일)\n8월 휴가(셋째주 금요일)\n10월 할로윈(당일 or 전 금요일)\n12월 크리스마스(당일 or 전 금요일)";
+    const adminSeparator = '\n\n' + 'ㅡ'.repeat(48) + '\n\n';
+
+    function stageRank(stage) {
+        if (stage === '음악' || stage === '아이디어') return 0;
+        if (stage === '뮤비' || stage === '완료') return 1;
+        return 2;
+    }
+
+    function summaryEntry({song, number}, rangeText) {
+        const title = song.title;
+        const singers = (song.singers || []).join(', ');
+        const credit = singers && !title.startsWith(singers + ' - ') ? singers + ' - ' : '';
+        const date = song.release ? song.release.slice(2).replaceAll('-', '.') : '미정';
+        const tag = song.special ? ' (' + song.special + ')' : '';
+        const names = song.names.map(name => name.trim()).filter(Boolean);
+        const cast = (song.cast || []).map(name => singerCastCodes.get(name) || name);
+        const people = names.length ? names.length + '人 : ' + names.join(', ') : (rangeText || '?人 : ???');
+        return number + ') ' + credit + title + ' (' + date + ')' + tag
+            + '\n - ' + people + (cast.length ? ' (' + cast.join(', ') + ')' : '');
+    }
+
+    function adminPage() {
+        const rows = numberedSongs();
+        let rangeStart = 1;
+        let lastRegular = 0;
+        const summary = rows.map(row => {
+            let rangeText = '';
+            if (typeof row.number === 'number') {
+                lastRegular = row.number;
+            } else if (!row.song.lyrics?.trim() && rangeStart <= lastRegular) {
+                rangeText = `${rangeStart}~${lastRegular}번곡 이름들`;
+                rangeStart = lastRegular + 1;
+            }
+            return summaryEntry(row, rangeText);
+        }).join('\n');
+        const ordered = rows.map((row, index) => ({...row, index, rank: stageRank(row.song.production)}))
+            .sort((a, b) => a.rank - b.rank || (a.rank === 0 ? a.index - b.index : b.index - a.index));
+        const sections = ordered.map(({song, number}) =>
+            number + ') ' + song.title + '\n\n' + (song.lyrics?.trim() || '가사 미입력'));
+        const text = [seasonalSchedule + (summary ? '\n\n' + summary : ''), ...sections].join(adminSeparator);
+        return `<section class="panel">
+                    <div class="bar">
+                        <h2>관리자</h2>
+                        <button type="button" id="admin-copy" title="전체 복사" aria-label="전체 복사">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle">
+                                <rect x="8" y="8" width="12" height="13" rx="2"/>
+                                <path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>
+                            </svg>
+                        </button>
+                    </div>
+                    <pre id="admin-text">${h(text)}</pre>
+                </section>`;
+    }
+
+    $('view').addEventListener('click', async event => {
+        if (event.target.id !== 'admin-copy' || !isAdmin) return;
+        const report = $('admin-text');
+        try {
+            await navigator.clipboard.writeText(report.textContent);
+        } catch {
+            if (!report.isConnected || !isAdmin) return;
+            const range = document.createRange();
+            range.selectNodeContents(report);
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+            if (!document.execCommand('copy')) {
+                $('notice').textContent = '전체 내용을 선택했습니다. 복사 명령을 사용해 주세요.';
+                return;
+            }
+            selection.removeAllRanges();
+        }
+        if (report.isConnected) $('notice').textContent = '전체 내용을 복사했습니다.';
+    });
 
     function specialPage() {
         const options = specialSizes.map(size =>
@@ -1564,9 +1693,9 @@
     });
 
     function render() {
-        if (page === 'special' && !isAdmin) {
+        if (['special', 'admin'].includes(page) && !isAdmin) {
             page = 'songs';
-            if (location.hash === '#special') history.replaceState(history.state, '', '#songs');
+            if (['#special', '#admin'].includes(location.hash)) history.replaceState(history.state, '', '#songs');
         }
         $('heading').textContent = pages[page][0];
         $('description').textContent = pages[page][1];
@@ -1574,7 +1703,7 @@
             if (el.dataset.page === page) el.setAttribute('aria-current', 'page');
             else el.removeAttribute('aria-current');
         }
-        const views = {songs: songPage, calendar: calendarPage, special: specialPage};
+        const views = {songs: songPage, calendar: calendarPage, special: specialPage, admin: adminPage};
         $('view').innerHTML = songsLoaded ? (views[page] ? views[page]() : grouped(page)) : '';
         refreshImages($('view'));
     }
