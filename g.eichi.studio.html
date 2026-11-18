@@ -741,8 +741,41 @@
             white-space: nowrap;
         }
 
-        body:not(.is-admin) :is(#add, .row-btn[data-edit], .album-open, .image-actions, .order-hint, [data-image-remove]) {
+        body:not(.is-admin) :is([data-page="special"], #add, .row-btn[data-edit], .album-open, .image-actions, .order-hint, [data-image-remove]) {
             display: none;
+        }
+
+        .special-scroll {
+            display: flex;
+            align-items: flex-start;
+            gap: 1rem;
+            max-width: 100%;
+            overflow-x: auto;
+            padding-bottom: .5rem;
+        }
+
+        .special-scroll > .panel {
+            flex: 0 0 min(30rem, 100%);
+            min-width: 0;
+        }
+
+        .special-scroll h2 {
+            font-size: 1rem;
+        }
+
+        .special-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            font-size: .875rem;
+            gap: 1.5em 2em;
+            margin-top: 1em;
+            line-height: 1.5;
+            overflow-wrap: anywhere;
+        }
+
+        .special-grid p {
+            margin: 0;
+            font: inherit;
         }
 
         #login-form label {
@@ -774,6 +807,7 @@
             <button type="button" data-page="songs">곡 목록</button>
             <button type="button" data-page="cast">등장인물</button>
             <button type="button" data-page="singers">가수별 곡</button>
+            <button type="button" data-page="special">특집</button>
             <button type="button" data-page="calendar">공개일 달력</button>
         </nav>
     </div>
@@ -864,6 +898,7 @@
         songs: ['곡 관리', '공개일에 따라 공개 상태가 자동으로 표시됩니다.'],
         cast: ['등장인물', '같은 곡에 입력한 등장인물은 곡당 한 번씩 집계합니다.'],
         singers: ['가수별 곡', '가수별 곡 목록과 공개 상태를 확인합니다.'],
+        special: ['특집', '정규 곡 순서대로 참여 이름을 모아 봅니다.'],
         calendar: ['공개일 달력', '공개일이 입력된 곡을 월별로 확인합니다.']
     };
 
@@ -1104,6 +1139,56 @@
             </div>` +
             '</div><div id="results">' + resultRows() + '</div></section>';
     }
+
+    const specialSizes = [5, 10, 15, 20, 25, 30];
+    let specialSize = 20;
+
+    function specialPage() {
+        const options = specialSizes.map(size =>
+            `<option value="${size}"${size === specialSize ? ' selected' : ''}>${size}곡씩</option>`
+        ).join('');
+        const regular = numberedSongs().filter(row => typeof row.number === 'number');
+        const groups = [];
+        for (let start = 0; start < regular.length; start += specialSize) {
+            const group = regular.slice(start, start + specialSize);
+            const entries = group.map(({song}) => {
+                const names = song.names.map(name => name.trim()).filter(Boolean);
+                return `<section><p>${h(song.title.replace(/!+$/, ''))}!</p><p>${names.map(name => h(name) + '!').join(' ')}</p></section>`;
+            }).join('');
+            groups.push(`
+                <section class="panel">
+                    <div class="bar">
+                        <h2>${group[0].number}~${group[group.length - 1].number}번 곡</h2>
+                        <button type="button" data-copy-group title="묶음 복사" aria-label="묶음 복사">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle">
+                                <rect x="8" y="8" width="12" height="13" rx="2"/>
+                                <path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="special-grid">${entries}</div>
+                </section>
+            `);
+        }
+        return `<label>곡 묶음 단위<select id="special-size">${options}</select></label>
+            ${groups.length ? `<div class="special-scroll" role="region" aria-label="곡 묶음" tabindex="0">${groups.reverse().join('')}</div>` : empty('참여 이름이 있는 곡이 없습니다.')}`;
+    }
+
+    $('view').addEventListener('click', async event => {
+        const button = event.target.closest('[data-copy-group]');
+        if (!button || !isAdmin) return;
+        const panel = button.closest('.panel');
+        const entries = panel.querySelectorAll('.special-grid > section');
+        const text = Array.from(entries, entry =>
+            Array.from(entry.children, line => line.textContent).join('\n')
+        ).join('\n\n');
+        try {
+            await navigator.clipboard.writeText(text);
+            $('notice').textContent = panel.querySelector('h2').textContent + '을 복사했습니다.';
+        } catch {
+            $('notice').textContent = '브라우저에서 복사를 허용한 뒤 다시 눌러 주세요.';
+        }
+    });
 
     const selectedGroup = {cast: null, singers: null};
     const singerCastCodes = new Map(Object.entries({
@@ -1418,13 +1503,17 @@
     });
 
     function render() {
+        if (page === 'special' && !isAdmin) {
+            page = 'songs';
+            if (location.hash === '#special') history.replaceState(history.state, '', '#songs');
+        }
         $('heading').textContent = pages[page][0];
         $('description').textContent = pages[page][1];
         for (const el of document.querySelectorAll('[data-page]')) {
             if (el.dataset.page === page) el.setAttribute('aria-current', 'page');
             else el.removeAttribute('aria-current');
         }
-        const views = {songs: songPage, calendar: calendarPage};
+        const views = {songs: songPage, calendar: calendarPage, special: specialPage};
         $('view').innerHTML = songsLoaded ? (views[page] ? views[page]() : grouped(page)) : '';
         refreshImages($('view'));
     }
@@ -1507,6 +1596,12 @@
     $('view').addEventListener('change', event => {
         const {id, value} = event.target;
 
+        if (id === 'special-size' && specialSizes.includes(Number(value))) {
+            specialSize = Number(value);
+            render();
+            $('special-size').focus();
+            return;
+        }
         if (id === 'filter') filter = value;
         else if (id === 'production-filter') productionFilter = value;
         else if (id === 'order-direction') orderDirection = value;
