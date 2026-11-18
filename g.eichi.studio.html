@@ -401,6 +401,7 @@
         }
 
         .cast-chart button {
+            --character-image: none;
             display: grid;
             width: 100%;
             grid-template-rows: auto 120px auto;
@@ -409,11 +410,29 @@
             padding: 4px 0;
             border: 0;
             background: transparent;
+            position: relative;
+            isolation: isolate;
+            overflow: hidden;
             text-align: center;
         }
 
+        .cast-chart button::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: -1;
+            pointer-events: none;
+            background: var(--character-image, none) left center / auto 100% no-repeat;
+            opacity: .4;
+        }
+
+        .cast-chart button:hover::before,
+        .cast-chart button:focus-visible::before {
+            opacity: .65;
+        }
+
         .cast-chart button:hover {
-            background: #282930;
+            background-color: #282930;
         }
 
         .cast-chart button > span:first-child {
@@ -438,11 +457,11 @@
             display: block;
             width: 100%;
             border-radius: 5px 5px 0 0;
-            background: #858694;
+            background-color: #858694;
         }
 
         .cast-chart button[aria-pressed="true"] .cast-chart-track > span {
-            background: var(--accent);
+            background-color: var(--accent);
         }
 
         .image-editor {
@@ -834,8 +853,15 @@
             padding: 0;
         }
 
-        .nav-group { position: relative; }
-        .nav-toggle::after { content: "▾"; margin-left: .4em; }
+        .nav-group {
+            position: relative;
+        }
+
+        .nav-toggle::after {
+            content: "▾";
+            margin-left: .4em;
+        }
+
         .nav-group:has([aria-current]) .nav-toggle {
             background: #3b272b;
             color: #ffb2a9;
@@ -911,6 +937,7 @@
         #login-error {
             margin-block: 8px;
         }
+
         .performance-header {
             display: flex;
             flex-wrap: wrap;
@@ -919,9 +946,21 @@
             gap: 12px 24px;
             padding: 16px 0;
         }
-        #performance-range { padding: 0 12px; }
-        .performance-info { min-width: 0; }
-        .performance-legend { display: flex; flex-wrap: wrap; gap: 0 16px; }
+
+        #performance-range {
+            padding: 0 12px;
+        }
+
+        .performance-info {
+            min-width: 0;
+        }
+
+        .performance-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0 16px;
+        }
+
         #performance-range, #performance-range label {
             display: flex;
             align-items: center;
@@ -933,7 +972,8 @@
 <body>
 <header>
     <div class="wrap">
-        <button type="button" class="brand" data-page="songs" aria-label="그럴수이치 곡 목록"><span aria-hidden="true">♪</span>그럴수이치</button>
+        <button type="button" class="brand" data-page="songs" aria-label="그럴수이치 곡 목록"><span aria-hidden="true">♪</span>그럴수이치
+        </button>
 
         <section class="hero bar">
             <div>
@@ -948,14 +988,16 @@
 
         <nav aria-label="주 메뉴">
             <div class="nav-group" data-group="characters">
-                <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="menu-characters">등장인물</button>
+                <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="menu-characters">등장인물
+                </button>
                 <div class="submenu" id="menu-characters" hidden>
                     <button type="button" data-page="singers">가수</button>
                     <button type="button" data-page="cast">출연</button>
                 </div>
             </div>
             <div class="nav-group" data-group="calendar">
-                <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="menu-calendar">캘린더</button>
+                <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="menu-calendar">캘린더
+                </button>
                 <div class="submenu" id="menu-calendar" hidden>
                     <button type="button" data-page="calendar">공개일</button>
                 </div>
@@ -1403,14 +1445,16 @@
         const groups = [];
         for (let start = 0; start < regular.length; start += specialSize) {
             const group = regular.slice(start, start + specialSize);
+            let nameCount = 0;
             const entries = group.map(({song}) => {
                 const names = song.names.map(name => name.trim()).filter(Boolean);
+                nameCount += names.length;
                 return `<section><p>${h(song.title.replace(/!+$/, ''))}!</p><p>${names.map(name => h(name) + '!').join(' ')}</p></section>`;
             }).join('');
             groups.push(`
                 <section class="panel">
                     <div class="bar">
-                        <h2>${group[0].number}~${group[group.length - 1].number}번 곡</h2>
+                        <h2>${group[0].number}~${group[group.length - 1].number}번 곡 (총 ${nameCount}명)</h2>
                         <button type="button" data-copy-group title="묶음 복사" aria-label="묶음 복사">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle">
                                 <rect x="8" y="8" width="12" height="13" rx="2"/>
@@ -1478,17 +1522,22 @@
             (a.release || '').localeCompare(b.release || '') ||
             a.title.localeCompare(b.title, 'ko')
         );
-        const singerName = selected.trim().normalize('NFC');
-        const singerCode = singerCastCodes.get(singerName)
-            || [...singerCastCodes.values()].find(code => code === singerName.toUpperCase());
-        const imageKey = `cast:${isCast ? selected : (singerCode || selected)}`;
+
+        function characterImageKey(name) {
+            if (isCast) return `cast:${name}`;
+            const normalized = name.trim().normalize('NFC');
+            const code = singerCastCodes.get(normalized)
+                || [...singerCastCodes.values()].find(value => value === normalized.toUpperCase());
+            return `cast:${code || name}`;
+        }
+
         const maxCount = entries[0][1].length;
         const chart = `
             <section class="panel">
                 <ul class="cast-chart">
                     ${entries.map(([name, songs]) => `
                         <li>
-                            <button type="button" data-group="${h(name)}" aria-pressed="${name === selected}">
+                            <button type="button" data-group="${h(name)}" data-chart-image="${h(characterImageKey(name))}" aria-pressed="${name === selected}">
                                 <span>${songs.length}${unit}</span>
                                 <span class="cast-chart-track" aria-hidden="true">
                                     <span style="height: ${songs.length / maxCount * 100}%"></span>
@@ -1516,7 +1565,7 @@
                 <h2>${h(selected)} · ${list.length}${unit}</h2>
                 <div class="group-content">
                     <div class="group-media">
-                        ${imageEditor(imageKey, '일러스트')}
+                        ${imageEditor(characterImageKey(selected), '일러스트')}
                     </div>
                     <div class="scroll">
                         <table>
@@ -1659,6 +1708,9 @@
     function refreshImages(root) {
         if (!imageBucket) return;
         for (const editor of root.querySelectorAll('[data-image-key]')) refreshImage(editor);
+        for (const card of root.querySelectorAll('[data-chart-image]')) {
+            card.style.setProperty('--character-image', `url("${imageUrl(card.dataset.chartImage)}")`);
+        }
     }
 
     async function updateImage(editor, file) {
@@ -1759,54 +1811,63 @@
     });
 
     const performanceMetrics = [
-        ['views','조회수','#80b2ff'], ['likes','좋아요','#ff97ae'], ['subscribers','구독자','#f5ca70'],
-        ['comments','댓글','#8de2ad'], ['shares','공유','#bd9bff']
+        ['views', '조회수', '#80b2ff'], ['likes', '좋아요', '#ff97ae'], ['subscribers', '총구독자 수', '#f5ca70'],
+        ['comments', '댓글', '#8de2ad'], ['shares', '공유', '#bd9bff']
     ];
     let selectedPerformanceWeeks = null;
+
     function totalPerformanceWeeks(friday = releaseFriday()) {
         const firstFriday = Date.UTC(2026, 8, 4);
         return Math.max(1, 1 + Math.floor((Date.parse(friday) - firstFriday) / (7 * 86400000)));
     }
+
     let performanceRequest = 0;
+
     function addDays(day, n) {
         const d = new Date(day + 'T00:00:00Z');
         d.setUTCDate(d.getUTCDate() + n);
-        return d.toISOString().slice(0,10);
+        return d.toISOString().slice(0, 10);
     }
+
     function releaseFriday(now = new Date()) {
         const today = koreaDate.format(now);
         const noon = new Date(today + 'T12:00:00+09:00');
-        const day = now < noon ? addDays(today,-1) : today;
-        return addDays(day,-((new Date(day + 'T00:00:00Z').getUTCDay()+2)%7));
+        const day = now < noon ? addDays(today, -1) : today;
+        return addDays(day, -((new Date(day + 'T00:00:00Z').getUTCDay() + 2) % 7));
     }
+
     function performancePage() {
-        const legend=performanceMetrics.map(([,name,color])=>`<span style="white-space:nowrap"><b style="color:${color}">●</b> ${name}</span>`).join('');
+        const legend = performanceMetrics.map(([, name, color]) => `<span style="white-space:nowrap"><b style="color:${color}">●</b> ${name}</span>`).join('');
         return `<section class="panel"><div class="performance-header"><form id="performance-range"><label>최근 <input aria-label="조회할 주 수" type="number" required min="1" step="1" value="${selectedPerformanceWeeks ?? totalPerformanceWeeks()}" style="width:6em"> 주</label> <button>조회</button></form>
             <div class="performance-info"><div>채널 전체 · 금요일 공개부터 목요일까지 · 조회수는 왼쪽 축, 나머지는 오른쪽 축</div><div class="performance-legend">${legend}</div></div></div>
             <div id="performance-result" aria-live="polite">실적을 불러오는 중…</div></section>`;
     }
+
     function drawPerformance(rows, width) {
         const list = performanceMetrics;
         const left = 54, right = width - 48, bottom = 192;
         const peak = values => Math.max(4, ...values.filter(Number.isFinite));
-        const ceiling = value => Math.ceil(value/4)*4;
-        const maxViews = ceiling(peak(rows.map(r=>r.views)));
-        const maxOther = ceiling(peak(rows.flatMap(r=>list.slice(1).map(([key])=>r[key]))));
-        const x = i => rows.length === 1 ? (left+right)/2 : left+(right-left)*i/(rows.length-1);
-        const y = (v,max) => bottom-164*v/max;
-        const ticks = Array.from({length:5}, (_,i) => {
-            const level = bottom-i*41;
-            return `<path d="M${left} ${level}H${right}" stroke="#41434b"/><text x="${left-9}" y="${level+4}" text-anchor="end">${(maxViews*i/4).toLocaleString()}</text><text x="${right+9}" y="${level+4}">${(maxOther*i/4).toLocaleString()}</text>`;
+        const ceiling = value => Math.ceil(value / 4) * 4;
+        const maxViews = ceiling(peak(rows.map(r => r.views)));
+        const maxOther = ceiling(peak(rows.flatMap(r => list.slice(1).map(([key]) => r[key]))));
+        const x = i => rows.length === 1 ? (left + right) / 2 : left + (right - left) * i / (rows.length - 1);
+        const y = (v, max) => bottom - 164 * v / max;
+        const ticks = Array.from({length: 5}, (_, i) => {
+            const level = bottom - i * 41;
+            return `<path d="M${left} ${level}H${right}" stroke="#41434b"/><text x="${left - 9}" y="${level + 4}" text-anchor="end">${(maxViews * i / 4).toLocaleString()}</text><text x="${right + 9}" y="${level + 4}">${(maxOther * i / 4).toLocaleString()}</text>`;
         }).join('');
-        const lines = list.map(([key,name,color]) => {
+        const lines = list.map(([key, name, color]) => {
             let path = '', dots = '', connected = false;
-            rows.forEach((r,i) => {
+            rows.forEach((r, i) => {
                 const v = r[key];
-                if (!Number.isFinite(v)) {connected=false; return;}
-                const px=x(i), py=y(v,key==='views'?maxViews:maxOther);
-                path += (connected?'L':'M')+px+' '+py+' ';
-                connected=true;
-                dots += `<circle cx="${px}" cy="${py}" r="4" fill="${color}" stroke="#202126"><title>${r.week_start} · ${name} ${v}${key==='subscribers'?h(r.subNote):''}</title></circle>`;
+                if (!Number.isFinite(v)) {
+                    connected = false;
+                    return;
+                }
+                const px = x(i), py = y(v, key === 'views' ? maxViews : maxOther);
+                path += (connected ? 'L' : 'M') + px + ' ' + py + ' ';
+                connected = true;
+                dots += `<circle cx="${px}" cy="${py}" r="4" fill="${color}" stroke="#202126"><title>${r.week_start} · ${name} ${v}${key === 'subscribers' ? h(r.subNote) : ''}</title></circle>`;
             });
             return `<path d="${path}" fill="none" stroke="${color}" stroke-width="2.5"/>${dots}`;
         }).join('');
@@ -1817,73 +1878,94 @@
         const labels = [...labelIndices].map(i =>
             `<text x="${x(i)}" y="219" text-anchor="middle">${rows[i].week_start.slice(5)}</text>`).join('');
 
-        const body=rows.map(r=>`<tr><th scope="row">${r.week_start} ~ ${addDays(r.week_start,6).slice(5)}<br>${h(songs.filter(s=>s.release===r.week_start).map(s=>s.title).join(' · '))}</th>
-            ${list.map(([key])=>`<td>${r[key] == null ? '—' : r[key].toLocaleString()}${key==='subscribers'?h(r.subNote):''}</td>`).join('')}
-            <td>${r.reported_through===addDays(r.week_start,6)?'7일 집계':r.reported_through?h(r.reported_through.slice(5))+'까지':'집계 대기'}</td></tr>`).join('');
+        const body = rows.map(r => `<tr><th scope="row">${r.week_start} ~ ${addDays(r.week_start, 6).slice(5)}<br>${h(songs.filter(s => s.release === r.week_start).map(s => s.title).join(' · '))}</th>
+            ${list.map(([key]) => `<td>${r[key] == null ? '—' : r[key].toLocaleString()}${key === 'subscribers' ? h(r.subNote) : ''}</td>`).join('')}
+            <td>${r.reported_through === addDays(r.week_start, 6) ? '7일 집계' : r.reported_through ? h(r.reported_through.slice(5)) + '까지' : '집계 대기'}</td></tr>`).join('');
         return `<div><svg width="100%" style="display:block" viewBox="0 0 ${width} 235" role="img" aria-label="주간 채널 실적. 상세 수치는 아래 표에 표시합니다." fill="currentColor" font-size="12">${ticks}${lines}${labels}</svg></div>
-            <div style="overflow-x:auto"><table><thead><tr><th>공개 주간</th>${list.map(([,name])=>'<th>'+name+'</th>').join('')}<th>집계</th></tr></thead><tbody>${body}</tbody></table></div>
-            <p>한국 금요일 정오를 포함하는 유튜브 집계일(태평양 목요일)부터 7일을 합산합니다. 구독자 수는 해당 주 마지막 수집값이며, ‘추정’은 현재 총원과 채널 구독 순증감으로 역산한 값입니다. — 는 데이터 대기입니다.</p>`;
+            <div style="overflow-x:auto"><table><thead><tr><th>공개 주간</th>${list.map(([, name]) => '<th>' + name + '</th>').join('')}<th>집계</th></tr></thead><tbody>${body}</tbody></table></div>
+            <p>한국 금요일 정오를 포함하는 유튜브 집계일(태평양 목요일)부터 7일을 합산합니다. 총구독자 수는 해당 주 마지막 수집값이며, ‘추정’은 현재 총원과 채널 구독 순증감으로 역산한 값입니다. — 는 데이터 대기입니다.</p>`;
     }
+
     function renderPerformanceResults(target) {
         const width = target.clientWidth;
         if (width > 0 && target.performanceRows) {
             target.innerHTML = drawPerformance(target.performanceRows, width);
         }
     }
+
     window.addEventListener('resize', () => {
         const target = $('performance-result');
         if (target) renderPerformanceResults(target);
     });
+
     async function loadPerformance() {
-        const target=$('performance-result');
+        const target = $('performance-result');
         if (!isAdmin || page !== 'performance' || !target) return;
-        const request=++performanceRequest, last=releaseFriday();
+        const request = ++performanceRequest, last = releaseFriday();
         const performanceWeeks = selectedPerformanceWeeks ?? totalPerformanceWeeks(last);
         const input = $('performance-range').querySelector('input');
         if (selectedPerformanceWeeks === null && input.value === input.defaultValue) {
             input.defaultValue = String(performanceWeeks);
             input.value = input.defaultValue;
         }
-        const first=addDays(last,-7*(performanceWeeks-1));
+        const first = addDays(last, -7 * (performanceWeeks - 1));
         try {
-            const found=[];
-            for (let offset=0;;offset+=500) {
-                const {data,error}=await db.from('studio_weekly_performance').select('*').gte('week_start',first).lte('week_start',last).order('week_start').range(offset,offset+499);
+            const found = [];
+            for (let offset = 0; ; offset += 500) {
+                const {
+                    data,
+                    error
+                } = await db.from('studio_weekly_performance').select('*').gte('week_start', first).lte('week_start', last).order('week_start').range(offset, offset + 499);
                 if (error) throw error;
-                if (request!==performanceRequest || !target.isConnected) return;
+                if (request !== performanceRequest || !target.isConnected) return;
                 found.push(...data);
-                if (data.length<500) break;
+                if (data.length < 500) break;
             }
-            if (!found.length) {target.performanceRows = null; target.textContent='이 기간에 수집된 실적이 없습니다.'; return;}
-            const byWeek=new Map(found.map(r=>[r.week_start,r]));
-            const rows=Array.from({length:performanceWeeks},(_,i)=>{
-                const week_start=addDays(first,i*7), row=byWeek.get(week_start)||{};
-                const subNote=row.observed_at?' ('+koreaDate.format(new Date(row.observed_at)).slice(5)+' 기록)':row.estimated_subscribers!=null?' (추정)':'';
-                return {...row,week_start,subscribers:row.observed_subscribers??row.estimated_subscribers,subNote};
+            if (!found.length) {
+                target.performanceRows = null;
+                target.textContent = '이 기간에 수집된 실적이 없습니다.';
+                return;
+            }
+            const byWeek = new Map(found.map(r => [r.week_start, r]));
+            const rows = Array.from({length: performanceWeeks}, (_, i) => {
+                const week_start = addDays(first, i * 7), row = byWeek.get(week_start) || {};
+                const subNote = row.observed_at ? ' (' + koreaDate.format(new Date(row.observed_at)).slice(5) + ' 기록)' : row.estimated_subscribers != null ? ' (추정)' : '';
+                return {
+                    ...row,
+                    week_start,
+                    subscribers: row.observed_subscribers ?? row.estimated_subscribers,
+                    subNote
+                };
             });
             target.performanceRows = rows;
             renderPerformanceResults(target);
-        } catch(error) {
-            if (request===performanceRequest && target.isConnected) target.textContent='실적을 불러올 수 없습니다. '+(error.message||'연결 상태를 확인하세요.');
+        } catch (error) {
+            if (request === performanceRequest && target.isConnected) target.textContent = '실적을 불러올 수 없습니다. ' + (error.message || '연결 상태를 확인하세요.');
         }
     }
-    document.addEventListener('submit',event=>{
-        if(event.target.id!=='performance-range') return;
+
+    document.addEventListener('submit', event => {
+        if (event.target.id !== 'performance-range') return;
         event.preventDefault();
-        const input=event.target.querySelector('input'), n=input.valueAsNumber;
-        const available=totalPerformanceWeeks();
-        if(!Number.isSafeInteger(n)||n<1||n>available) {
-            input.setCustomValidity('첫 공개 주부터 최대 '+available+'주까지 조회할 수 있습니다.');
-            input.reportValidity(); return;
+        const input = event.target.querySelector('input'), n = input.valueAsNumber;
+        const available = totalPerformanceWeeks();
+        if (!Number.isSafeInteger(n) || n < 1 || n > available) {
+            input.setCustomValidity('첫 공개 주부터 최대 ' + available + '주까지 조회할 수 있습니다.');
+            input.reportValidity();
+            return;
         }
-        selectedPerformanceWeeks=n;
+        selectedPerformanceWeeks = n;
         loadPerformance();
     });
-    document.addEventListener('input',event=>{
-        if(event.target.closest('#performance-range')) event.target.setCustomValidity('');
+    document.addEventListener('input', event => {
+        if (event.target.closest('#performance-range')) event.target.setCustomValidity('');
     });
-    setInterval(()=>{if(!document.hidden) loadPerformance();},300000);
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden) loadPerformance();});
+    setInterval(() => {
+        if (!document.hidden) loadPerformance();
+    }, 300000);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) loadPerformance();
+    });
 
     function render() {
         if (['special', 'admin', 'performance'].includes(page) && !isAdmin) {
@@ -1896,7 +1978,13 @@
             if (el.dataset.page === page) el.setAttribute('aria-current', 'page');
             else el.removeAttribute('aria-current');
         }
-        const views = {songs: songPage, calendar: calendarPage, special: specialPage, admin: adminPage, performance: performancePage};
+        const views = {
+            songs: songPage,
+            calendar: calendarPage,
+            special: specialPage,
+            admin: adminPage,
+            performance: performancePage
+        };
         $('view').innerHTML = songsLoaded ? (views[page] ? views[page]() : grouped(page)) : '';
         refreshImages($('view'));
         if (page === 'performance') loadPerformance();
