@@ -828,7 +828,40 @@
             white-space: nowrap;
         }
 
-        body:not(.is-admin) :is([data-page="special"], [data-page="admin"], #add, .row-btn[data-edit], .image-actions, .order-hint, [data-image-remove]) {
+        header button.brand {
+            background: transparent;
+            border: 0;
+            padding: 0;
+        }
+
+        .nav-group { position: relative; }
+        .nav-toggle::after { content: "▾"; margin-left: .4em; }
+        .nav-group:has([aria-current]) .nav-toggle {
+            background: #3b272b;
+            color: #ffb2a9;
+            border-color: #63383c;
+        }
+
+        .submenu {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            z-index: 10;
+            min-width: 100%;
+            padding: 4px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--panel);
+            box-shadow: 0 6px 14px #0006;
+        }
+
+        .submenu button {
+            display: block;
+            width: 100%;
+            text-align: left;
+        }
+
+        body:not(.is-admin) :is([data-group="admin"], [data-page="special"], [data-page="admin"], #add, .row-btn[data-edit], .image-actions, .order-hint, [data-image-remove]) {
             display: none;
         }
 
@@ -883,7 +916,7 @@
 <body>
 <header>
     <div class="wrap">
-        <div class="brand"><span>♪</span>그럴수이치</div>
+        <button type="button" class="brand" data-page="songs" aria-label="그럴수이치 곡 목록"><span aria-hidden="true">♪</span>그럴수이치</button>
 
         <section class="hero bar">
             <div>
@@ -896,13 +929,27 @@
             </div>
         </section>
 
-        <nav aria-label="관리 화면">
-            <button type="button" data-page="songs">곡 목록</button>
-            <button type="button" data-page="cast">등장인물</button>
-            <button type="button" data-page="singers">가수별 곡</button>
-            <button type="button" data-page="special">특집</button>
-            <button type="button" data-page="calendar">공개일 달력</button>
-            <button type="button" data-page="admin">관리자</button>
+        <nav aria-label="주 메뉴">
+            <div class="nav-group" data-group="characters">
+                <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="menu-characters">등장인물</button>
+                <div class="submenu" id="menu-characters" hidden>
+                    <button type="button" data-page="singers">가수</button>
+                    <button type="button" data-page="cast">출연</button>
+                </div>
+            </div>
+            <div class="nav-group" data-group="calendar">
+                <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="menu-calendar">캘린더</button>
+                <div class="submenu" id="menu-calendar" hidden>
+                    <button type="button" data-page="calendar">공개일</button>
+                </div>
+            </div>
+            <div class="nav-group" data-group="admin">
+                <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="menu-admin">관리자</button>
+                <div class="submenu" id="menu-admin" hidden>
+                    <button type="button" data-page="admin">관리자</button>
+                    <button type="button" data-page="special">특집</button>
+                </div>
+            </div>
         </nav>
     </div>
 </header>
@@ -1761,8 +1808,52 @@
     $('cancel').addEventListener('click', () => editor.close());
     field('names').addEventListener('input', updateLyricsMatch);
     field('lyrics').addEventListener('input', updateLyricsMatch);
+    const navGroups = document.querySelectorAll('header .nav-group');
+
+    function openMenu(selected) {
+        for (const group of navGroups) {
+            const open = group === selected;
+            group.querySelector('.nav-toggle').setAttribute('aria-expanded', String(open));
+            group.querySelector('.submenu').hidden = !open;
+        }
+    }
+
+    for (const group of navGroups) {
+        const toggle = group.querySelector('.nav-toggle');
+        const firstTab = group.querySelector('[data-page]');
+        group.addEventListener('pointerenter', event => {
+            if (event.pointerType === 'mouse') openMenu(group);
+        });
+        group.addEventListener('pointerleave', event => {
+            if (event.pointerType === 'mouse' && !group.querySelector('.submenu :focus-visible')) openMenu(null);
+        });
+        toggle.addEventListener('click', event => {
+            if (event.pointerType === 'touch' || event.pointerType === 'pen' ||
+                (event.detail && !event.pointerType && !matchMedia('(hover: hover)').matches)) {
+                openMenu(toggle.getAttribute('aria-expanded') === 'true' ? null : group);
+            } else {
+                location.hash = firstTab.dataset.page;
+                openMenu(group);
+            }
+        });
+        group.addEventListener('keydown', event => {
+            if (event.key === 'ArrowDown' && event.target === toggle) {
+                event.preventDefault();
+                openMenu(group);
+                firstTab.focus();
+            }
+            if (event.key === 'Escape') {
+                openMenu(null);
+                toggle.focus();
+            }
+        });
+        group.addEventListener('focusout', event => {
+            if (!group.contains(event.relatedTarget) && !group.querySelector('.submenu').hidden) openMenu(null);
+        });
+    }
     document.addEventListener('click', event => {
         const tab = event.target.closest('[data-page]');
+        if (tab || !event.target.closest('.nav-group')) openMenu(null);
         if (tab) {
             location.hash = tab.dataset.page;
             return;
