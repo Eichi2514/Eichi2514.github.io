@@ -134,6 +134,10 @@
             margin-bottom: 7px
         }
 
+        body:not(.is-admin) #production-filter {
+            display: none;
+        }
+
         .muted, small {
             color: var(--muted)
         }
@@ -903,6 +907,7 @@
     }
 
     function nextWorkPanel() {
+        if (!isAdmin) return '';
         const index = songs.findIndex(song => song.production === '음악');
 
         if (index === -1) {
@@ -950,7 +955,7 @@
         const term = query.trim().toLocaleLowerCase('ko');
         const rows = songs.map((song, index) => ({song, number: index + 1}))
             .filter(({song}) => (!filter || releaseStatus(song) === filter) &&
-                (productionFilter === 'all' || (song.production || '') === productionFilter) &&
+                (!isAdmin || productionFilter === 'all' || (song.production || '') === productionFilter) &&
                 [song.title, song.special, ...song.names, ...song.singers, ...song.cast]
                     .join(' ').toLocaleLowerCase('ko').includes(term));
 
@@ -973,7 +978,7 @@
                                 <div class="album-info">
                                     <strong>${number}. ${h(song.title)}</strong>
                                     <div class="bar">
-                                        <small>${h(song.release || '미정')} · ${h(song.production || '미입력')}</small>
+                                        <small>${h(song.release || '미정')}${isAdmin ? ` · ${h(song.production || '미입력')}` : ''}</small>
                                         ${badge(releaseStatus(song))}
                                     </div>
                                     <input type="file" data-image-file accept="image/jpeg,image/png,image/webp" hidden>
@@ -985,13 +990,13 @@
         }
 
         const reorder = canReorder();
-        const headings = ['순번', '곡 제목', '공개일', '제작 단계', '공개 상태', '특집', '참여 이름', '가수', '등장인물', '관리'];
+        const headings = ['순번', '곡 제목', '공개일', ...(isAdmin ? ['제작 단계'] : []), '공개 상태', '특집', '참여 이름', '가수', '등장인물', '관리'];
         const body = rows.map(({song: s, number}) => `
         <tr data-order-id="${h(s.id)}">
             <td>${reorder ? '<span class="drag-handle" draggable="true" title="끌어서 순서 변경">⠿</span> ' : ''}${number}</td>
             <td><strong>${h(s.title)}</strong></td>
             <td>${h(s.release || '미정')}</td>
-            <td>${h(s.production || '미입력')}</td>
+            ${isAdmin ? `<td>${h(s.production || '미입력')}</td>` : ''}
             <td>${badge(releaseStatus(s))}</td>
             <td>${h(s.special || '—')}</td>
             <td>${s.names.length ? `<details><summary>${s.names.length}명</summary><small>${h(s.names.join(', '))}</small></details>` : '미입력'}</td>
