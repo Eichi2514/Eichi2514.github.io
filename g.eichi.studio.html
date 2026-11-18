@@ -891,7 +891,7 @@
         const {data, error} = await db.from('studio_library')
             .select('songs').eq('owner_id', ownerId).maybeSingle();
         if (error) throw error;
-        songs = data?.songs ?? [];
+        songs = (data?.songs ?? []).map(song => ({...song, names: song.names ?? []}));
         songsLoaded = true;
     }
 
@@ -906,20 +906,29 @@
         await withWrite(() => persistSongs(next));
     }
 
+    function numberedSongs() {
+        let regular = 0;
+        let special = 0;
+        return songs.map(song => ({
+            song,
+            number: song.names.some(name => name.trim()) ? ++regular : `특집${++special}`
+        }));
+    }
+
     function nextWorkPanel() {
         if (!isAdmin) return '';
-        const index = songs.findIndex(song => song.production === '음악');
+        const next = numberedSongs().find(({song}) => song.production === '음악');
 
-        if (index === -1) {
+        if (!next) {
             return '<section class="panel"><h2>다음 작업</h2><p class="muted">뮤비 제작 대기곡이 없습니다.</p></section>';
         }
 
-        const song = songs[index];
+        const {song, number} = next;
         return `<section class="panel">
         <div class="bar">
             <div>
                 <h2>다음 작업 <small class="muted">(${h(song.release || '미정')})</small></h2>
-                <p><strong>${index + 1}번 ${h(song.title)}</strong> · 뮤비 제작</p>
+                <p><strong>${typeof number === 'number' ? number + '번' : number} ${h(song.title)}</strong> · 뮤비 제작</p>
             </div>
             ${editButton(song)}
         </div>
@@ -953,7 +962,7 @@
 
     function resultRows() {
         const term = query.trim().toLocaleLowerCase('ko');
-        const rows = songs.map((song, index) => ({song, number: index + 1}))
+        const rows = numberedSongs()
             .filter(({song}) => (!filter || releaseStatus(song) === filter) &&
                 (!isAdmin || productionFilter === 'all' || (song.production || '') === productionFilter) &&
                 [song.title, song.special, ...song.names, ...song.singers, ...song.cast]
