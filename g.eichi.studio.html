@@ -232,6 +232,20 @@
             padding: 0
         }
 
+        #lyrics-dialog {
+            background-color: var(--panel);
+            background-image: linear-gradient(160deg, #101117ad, #101117df), var(--song-cover, none);
+            background-position: center;
+            background-size: cover;
+            color: #fff;
+        }
+
+        #lyrics-text {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            line-height: 1.7;
+        }
+
         dialog::backdrop {
             background: #0009
         }
@@ -451,40 +465,70 @@
             width: min(100%, 280px);
         }
 
-        .song-title-fields {
-            display: grid;
-            grid-template-columns: minmax(0, 1fr) auto;
-            align-items: start;
-            gap: 8px;
+        #editor {
+            width: min(880px, calc(100% - 24px));
+            max-height: 92dvh;
+            overflow: hidden;
+            border-radius: 18px;
+            box-shadow: 0 20px 70px #0008;
         }
 
-        #song-image:empty {
-            display: none;
-        }
-
-        .song-title-fields:has(#song-image:empty) {
-            grid-template-columns: minmax(0, 1fr);
-        }
-
-        #song-image {
-            padding-top: calc(13px * 1.55 + 4px);
-        }
-
-        #song-image .image-editor {
+        #editor form {
             display: flex;
             flex-direction: column;
-            align-items: flex-start;
+            max-height: calc(92dvh - 2px);
+            padding: 0;
+        }
+
+        #editor-title {
             margin: 0;
+            padding: 16px 24px;
+            border-bottom: 1px solid var(--border);
+            font-size: 21px;
         }
 
-        #song-image .image-actions {
-            order: -1;
-            align-items: center;
+        #editor .fields {
+            overflow-y: auto;
+            min-height: 0;
+            margin: 0;
+            padding: 20px 24px;
+            gap: 16px;
         }
 
+        .song-overview, .song-metadata {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            align-items: start;
+            gap: 12px;
+        }
+
+        .song-overview { gap: 20px; }
+        .song-overview:has(#song-image:empty) { grid-template-columns: 1fr; }
+        #song-image:empty, #song-image [data-image-message]:empty { display: none; }
+        #song-image .image-editor { margin: 0; }
         #song-image .image-preview {
-            width: 120px;
-            margin: 8px 0 0;
+            width: 100%;
+            max-width: none;
+            max-height: none;
+            aspect-ratio: 16 / 9;
+            background: #131316;
+            vertical-align: top;
+        }
+        #song-image .image-actions { margin-top: 8px; flex-wrap: wrap; align-items: center; }
+        #editor .actions {
+            padding: 12px 24px;
+            border-top: 1px solid var(--border);
+            background: #202126;
+            flex: none;
+        }
+        #editor .actions #remove { margin-right: auto; color: #ffaaa4; }
+        #editor .actions button { min-width: 66px; }
+        #editor #error:empty { display: none; }
+        #editor #error { flex-basis: 100%; }
+        #lyrics-match { color: var(--muted); font-size: 13px; }
+        @media (max-width: 650px) {
+            .song-overview { grid-template-columns: 1fr; }
+            #editor .fields, #editor .actions, #editor-title { padding: 12px 16px; }
         }
 
         #song-image .image-actions label {
@@ -741,7 +785,7 @@
             white-space: nowrap;
         }
 
-        body:not(.is-admin) :is([data-page="special"], #add, .row-btn[data-edit], .album-open, .image-actions, .order-hint, [data-image-remove]) {
+        body:not(.is-admin) :is([data-page="special"], #add, .row-btn[data-edit], .image-actions, .order-hint, [data-image-remove]) {
             display: none;
         }
 
@@ -820,30 +864,41 @@
     <form id="form">
         <h2 id="editor-title">곡 등록</h2>
         <div class="fields">
-            <div class="wide song-title-fields">
-                <label>곡 제목<input name="title" required maxlength="160"></label>
+            <div class="wide song-overview">
                 <div id="song-image"></div>
+                <div class="song-metadata">
+                    <label class="wide">곡 제목<input name="title" required maxlength="160"></label>
+                    <label>공개일 또는 예정일<input name="release" type="date"></label>
+                    <label>제작 단계
+                        <select name="production">
+                            <option value="">미입력</option>
+                            <option value="아이디어">아이디어</option>
+                            <option value="음악">음악</option>
+                            <option value="완료">완료</option>
+                        </select>
+                    </label>
+                    <label>가수<input name="singers" placeholder="여러 명이면 쉼표로 구분"></label>
+                    <label>특집명<input name="special" placeholder="특집곡일 때 입력"></label>
+                </div>
             </div>
-            <label>공개일 또는 예정일<input name="release" type="date"></label>
-            <label>제작 단계
-                <select name="production">
-                    <option value="">미입력</option>
-                    <option value="아이디어">아이디어</option>
-                    <option value="음악">음악</option>
-                    <option value="완료">완료</option>
-                </select>
-            </label>
-            <label>가수<input name="singers" placeholder="여러 명이면 쉼표로 구분"></label>
-            <label>특집명<input name="special" placeholder="특집곡일 때 입력"></label>
             <label class="wide">참여 이름<textarea name="names" placeholder="쉼표 또는 줄바꿈으로 구분"></textarea><small
                     id="name-count">0명</small></label>
             <label class="wide">등장인물<textarea name="cast" placeholder="쉼표 또는 줄바꿈으로 구분"></textarea></label>
+            <label class="wide">가사<textarea name="lyrics" rows="8"></textarea></label>
+            <div class="wide" role="status" id="lyrics-match"></div>
         </div>
         <div class="actions"><span class="error" id="error" role="alert"></span>
             <button type="button" id="remove" hidden>삭제</button>
-            <button type="button" id="cancel">취소</button>
             <button class="primary" type="submit">저장</button>
+            <button type="button" id="cancel">취소</button>
         </div>
+    </form>
+</dialog>
+<dialog id="lyrics-dialog" aria-labelledby="lyrics-title">
+    <form method="dialog">
+        <h2 id="lyrics-title"></h2>
+        <p id="lyrics-text"></p>
+        <div class="actions"><button type="submit" autofocus>닫기</button></div>
     </form>
 </dialog>
 <dialog id="login-dialog" aria-labelledby="login-title">
@@ -907,7 +962,7 @@
         return Object.hasOwn(pages, tab) ? tab : 'songs';
     }
 
-    let songs = [], page = pageFromHash(), editing = null, query = '', filter = '', productionFilter = '음악';
+    let songs = [], page = pageFromHash(), editing = null, query = '', filter = '', productionFilter = 'all';
     const h = value => String(value ?? '').replace(/[&<>"']/g, c => ({
         '&': '&amp;',
         '<': '&lt;',
@@ -971,7 +1026,7 @@
     }
 
     let orderDirection = 'asc';
-    let songViewMode = 'list';
+    let songViewMode = 'album';
 
     const SONG_VIEW_KEY = 'geichi-song-view-v1';
 
@@ -985,7 +1040,7 @@
             productionFilter = saved.productionFilter;
         }
         if (['asc', 'desc'].includes(saved.orderDirection)) orderDirection = saved.orderDirection;
-        if (['list', 'album'].includes(saved.songViewMode)) songViewMode = saved.songViewMode;
+        if (['album', 'list'].includes(saved.songViewMode)) songViewMode = saved.songViewMode;
     } catch {
         // 저장된 설정을 읽을 수 없으면 기존 기본값을 사용합니다.
     }
@@ -1013,8 +1068,8 @@
             return `<div class="song-albums">
                         ${rows.map(({song, number}) => `
                             <article class="song-album" data-image-key="${h(`song:${song.id}`)}">
-                                <button type="button" class="album-open" data-edit="${h(song.id)}"
-                                        aria-label="${h(song.title)} 수정"></button>
+                                <button type="button" class="album-open" ${isAdmin ? 'data-edit' : 'data-lyrics'}="${h(song.id)}"
+                                        aria-label="${h(song.title)} ${isAdmin ? '수정' : '가사 보기'}"></button>
                                 <div class="album-cover">
                                     <img class="image-preview" alt="${h(song.title)} 썸네일" hidden>
                                     <span class="album-placeholder">썸네일 미등록</span>
@@ -1034,7 +1089,7 @@
         }
 
         const reorder = canReorder();
-        const headings = ['순번', '곡 제목', '공개일', ...(isAdmin ? ['제작 단계'] : []), '공개 상태', '특집', '참여 이름', '가수', '등장인물', '관리'];
+        const headings = ['순번', '곡 제목', '공개일', ...(isAdmin ? ['제작 단계'] : []), '공개 상태', '특집', '참여 이름', '가수', '등장인물', '가사', ...(isAdmin ? ['관리'] : [])];
         const body = rows.map(({song: s, number}) => `
         <tr data-order-id="${h(s.id)}">
             <td>${reorder ? '<span class="drag-handle" draggable="true" title="끌어서 순서 변경">⠿</span> ' : ''}${number}</td>
@@ -1046,7 +1101,8 @@
             <td>${s.names.length ? `<details><summary>${s.names.length}명</summary><small>${h(s.names.join(', '))}</small></details>` : '미입력'}</td>
             <td>${h(s.singers.join(', ') || '—')}</td>
             <td>${h(s.cast.join(', ') || '—')}</td>
-            <td>${editButton(s)}</td>
+            <td>${s.lyrics?.trim() ? `<button type="button" class="row-btn" data-lyrics="${h(s.id)}" aria-label="${h(s.title)} 가사 보기">가사</button>` : '—'}</td>
+            ${isAdmin ? `<td>${editButton(s)}</td>` : ''}
         </tr>
     `).join('');
 
@@ -1132,10 +1188,10 @@
                 <option value="desc"${orderDirection === 'desc' ? ' selected' : ''}>내림차순</option>
             </select>` +
             `<div class="song-view-switch" role="group" aria-label="곡 목록 보기 방식">
-                <button type="button" data-song-view="list" aria-label="목록형" title="목록형"
-                        aria-pressed="${songViewMode === 'list'}">☰</button>
                 <button type="button" data-song-view="album" aria-label="앨범형" title="앨범형"
                         aria-pressed="${songViewMode === 'album'}">▦</button>
+                <button type="button" data-song-view="list" aria-label="목록형" title="목록형"
+                        aria-pressed="${songViewMode === 'list'}">☰</button>
             </div>` +
             '</div><div id="results">' + resultRows() + '</div></section>';
     }
@@ -1372,6 +1428,7 @@
         <img class="image-preview" alt="${h(label)} 미리보기" hidden>
         <div class="image-actions">
             <label>
+                ${key.startsWith('song:') ? '썸네일 선택' : ''}
                 <input type="file" data-image-file accept="image/jpeg,image/png,image/webp">
             </label>
             <button type="button" data-image-remove hidden>이미지 삭제</button>
@@ -1380,13 +1437,16 @@
     </div>`;
     }
 
+    function imageUrl(key) {
+        const {data} = imageBucket.getPublicUrl(imagePath(key));
+        const version = imageVersions.get(key);
+        return version ? `${data.publicUrl}?v=${version}` : data.publicUrl;
+    }
+
     function refreshImage(editor) {
         const key = editor.dataset.imageKey;
         const image = editor.querySelector('.image-preview');
         const remove = editor.querySelector('[data-image-remove]');
-        const {data} = imageBucket.getPublicUrl(imagePath(key));
-        const version = imageVersions.get(key);
-
         image.hidden = true;
         if (remove) remove.hidden = true;
         image.onload = () => {
@@ -1397,7 +1457,7 @@
             image.hidden = true;
             if (remove) remove.hidden = true;
         };
-        image.src = version ? `${data.publicUrl}?v=${version}` : data.publicUrl;
+        image.src = imageUrl(key);
     }
 
     function refreshImages(root) {
@@ -1525,9 +1585,9 @@
         $('error').textContent = '';
         $('editor-title').textContent = song ? '곡 수정' : '곡 등록';
         $('remove').hidden = !song;
-        for (const k of ['title', 'release', 'special', 'production']) field(k).value = song?.[k] || '';
+        for (const k of ['title', 'release', 'special', 'production', 'lyrics']) field(k).value = song?.[k] || '';
         for (const k of ['singers', 'names', 'cast']) field(k).value = song?.[k]?.join(', ') || '';
-        countNames();
+        updateLyricsMatch();
         $('song-image').innerHTML = song
             ? imageEditor(`song:${song.id}`, '썸네일')
             : '';
@@ -1536,18 +1596,58 @@
         field('title').focus();
     }
 
-    function countNames() {
-        $('name-count').textContent = split(field('names').value).length + '명';
+    function dueumVariant(char) {
+        const offset = char.codePointAt(0) - 0xac00;
+        if (offset < 0 || offset >= 11172) return char;
+        const initial = Math.floor(offset / 588);
+        const vowel = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ'[Math.floor(offset / 28) % 21];
+        let replacement = initial;
+        if ((initial === 5 && 'ㅑㅕㅖㅛㅠㅣ'.includes(vowel)) ||
+            (initial === 2 && 'ㅕㅛㅠㅣ'.includes(vowel))) {
+            replacement = 11; // ㄹ 또는 ㄴ → ㅇ
+        } else if (initial === 5 && 'ㅏㅐㅗㅚㅜㅡ'.includes(vowel)) {
+            replacement = 2; // ㄹ → ㄴ
+        }
+        return String.fromCodePoint(0xac00 + replacement * 588 + offset % 588);
+    }
+
+    function updateLyricsMatch() {
+        const names = split(field('names').value);
+        $('name-count').textContent = names.length + '명';
+        const initials = field('lyrics').value.normalize('NFC').split(/\r\n|[\r\n]/)
+            .map(line => Array.from(line.trimStart())[0]);
+        const matches = names.map(name => {
+            const letters = Array.from(name.normalize('NFC'), char => [char, dueumVariant(char)]);
+            return initials.some((_, start) => letters.every((allowed, i) => allowed.includes(initials[start + i])));
+        });
+        $('lyrics-match').textContent = names.length
+            ? '가사 매칭 ' + (matches.every(Boolean) ? 'O' : 'X') + ' · ' +
+            names.map((name, i) => name + ' ' + (matches[i] ? 'O' : 'X')).join(', ')
+            : '참여 이름을 입력하면 가사 매칭 결과가 표시됩니다.';
     }
 
     $('add').addEventListener('click', () => edit());
 
     $('cancel').addEventListener('click', () => editor.close());
-    field('names').addEventListener('input', countNames);
+    field('names').addEventListener('input', updateLyricsMatch);
+    field('lyrics').addEventListener('input', updateLyricsMatch);
     document.addEventListener('click', event => {
         const tab = event.target.closest('[data-page]');
         if (tab) {
             location.hash = tab.dataset.page;
+            return;
+        }
+        const lyricsButton = event.target.closest('[data-lyrics]');
+        if (lyricsButton) {
+            const song = songs.find(s => s.id === lyricsButton.dataset.lyrics);
+            if (song) {
+                $('lyrics-title').textContent = song.title + ' · 가사';
+                $('lyrics-text').textContent = song.lyrics?.trim() ? song.lyrics : '등록된 가사가 없습니다.';
+                const coverUrl = imageUrl(`song:${song.id}`);
+                $('lyrics-dialog').style.setProperty('--song-cover', `url("${coverUrl}")`);
+                $('lyrics-dialog').showModal();
+                $('lyrics-dialog').scrollTop = 0;
+            }
             return;
         }
         const button = event.target.closest('[data-edit]');
@@ -1623,6 +1723,7 @@
             production: field('production').value,
             special: field('special').value.trim(),
             singers: unique(split(field('singers').value)),
+            lyrics: field('lyrics').value,
             names: split(field('names').value),
             cast: unique(split(field('cast').value))
         };
