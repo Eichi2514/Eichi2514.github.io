@@ -967,6 +967,29 @@
             gap: 8px;
             white-space: nowrap;
         }
+
+        #copy-toast {
+            position: fixed;
+            left: 50%;
+            bottom: calc(24px + env(safe-area-inset-bottom));
+            transform: translateX(-50%);
+            z-index: 9999;
+            width: max-content;
+            max-width: 90vw;
+            box-sizing: border-box;
+            padding: 10px 18px;
+            border-radius: 12px;
+            background: #252525;
+            color: #fff;
+            text-align: center;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity .15s;
+        }
+
+        #copy-toast.show {
+            opacity: 1;
+        }
     </style>
 </head>
 <body>
@@ -1016,6 +1039,7 @@
 <main class="wrap">
     <div id="view"></div>
     <p id="notice" class="muted" role="status"></p>
+    <div id="copy-toast" role="status" aria-live="polite"></div>
 </main>
 <dialog id="editor" aria-labelledby="editor-title">
     <form id="form">
@@ -1374,7 +1398,7 @@
         const title = song.title;
         const singers = (song.singers || []).join(', ');
         const credit = singers && !title.startsWith(singers + ' - ') ? singers + ' - ' : '';
-        const date = song.release ? song.release.slice(2).replaceAll('-', '.') : '미정';
+        const date = song.release ? song.release.slice(2) : '미정';
         const tag = song.special ? ' (' + song.special + ')' : '';
         const names = song.names.map(name => name.trim()).filter(Boolean);
         const cast = (song.cast || []).map(name => singerCastCodes.get(name) || name);
@@ -1416,8 +1440,17 @@
                 </section>`;
     }
 
+    let copyToastTimer;
+    function showCopyToast(message) {
+        const toast = $('copy-toast');
+        clearTimeout(copyToastTimer);
+        toast.textContent = message;
+        toast.classList.add('show');
+        copyToastTimer = setTimeout(() => toast.classList.remove('show'), 2000);
+    }
+
     $('view').addEventListener('click', async event => {
-        if (event.target.id !== 'admin-copy' || !isAdmin) return;
+        if (!event.target.closest('#admin-copy') || !isAdmin) return;
         const report = $('admin-text');
         try {
             await navigator.clipboard.writeText(report.textContent);
@@ -1429,12 +1462,12 @@
             selection.removeAllRanges();
             selection.addRange(range);
             if (!document.execCommand('copy')) {
-                $('notice').textContent = '전체 내용을 선택했습니다. 복사 명령을 사용해 주세요.';
+                showCopyToast('자동 복사에 실패했어요. 선택된 내용을 직접 복사해 주세요.');
                 return;
             }
             selection.removeAllRanges();
         }
-        if (report.isConnected) $('notice').textContent = '전체 내용을 복사했습니다.';
+        if (report.isConnected) showCopyToast('전체 내용을 복사했어요.');
     });
 
     function specialPage() {
